@@ -17,7 +17,12 @@ use PHPUnit\Framework\TestCase;
  * `SampleProfileContractTest` drives directly.
  *
  * The script is source-only (the kernel export prunes it), so the test skips
- * where the tree does not carry it.
+ * where the tree does not carry it. The profile is the second half of the same
+ * question: the installer reads `bin/export/<profile>` from the commit, and
+ * every export prunes `bin/export`, so a catalogue that still carries `Health`
+ * is not enough. That guard is in `setUp()` and not only on the script, because
+ * the client export keeps the script and drops the profile, which is how five
+ * of these tests failed in the published tree before the guard existed.
  *
  * @internal
  *
@@ -44,6 +49,10 @@ final class SampleInstallerTest extends TestCase
 
         if (null === $modules || !array_key_exists('Health', $modules)) {
             self::markTestSkipped('The catalogue is pruned to another profile and does not carry the measured module.');
+        }
+
+        if (!is_file(self::root() . '/bin/export/kernel/prune.installed.txt')) {
+            self::markTestSkipped('The installer reads its profile from bin/export, and every export prunes that path.');
         }
     }
 
