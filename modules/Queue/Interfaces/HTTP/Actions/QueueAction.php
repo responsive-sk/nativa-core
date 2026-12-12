@@ -22,7 +22,7 @@ use Modules\Queue\Interfaces\HTTP\QueueServices;
  * back to the list. Failed-job retry/delete arrive in the next task on
  * this same class.
  *
- * `process()` is the deployment trigger. The worker (`bin/cms queue:work`) is
+ * `process()` is the deployment trigger. The worker (`bin/nativa queue:work`) is
  * the right shape for a host with cron; the hosts this tree targets often have
  * none, and a queue nobody drains is a table of emails that never leave. So the
  * panel can run one bounded batch on demand — the same `QueueServices::work()`
@@ -83,7 +83,7 @@ final class QueueAction
     }
 
     /**
-     * Run one batch, the same way `bin/cms queue:work` does.
+     * Run one batch, the same way `bin/nativa queue:work` does.
      *
      * Nothing about the caller is trusted: the batch size is a constant, the
      * queue is "any due job", and the result travels back as numbers rather
@@ -262,7 +262,7 @@ final class QueueAction
         foreach (['queue' => 'Queue', 'handler' => 'Handler', 'state' => 'State', 'available_at' => 'Available at', 'reserved_at' => 'Reserved at', 'created_at' => 'Created'] as $key => $label) {
             $value = $job[$key] ?? null;
             $display = null === $value || '' === (string) $value
-                ? '—'
+                ? CardboardLayout::EMPTY_VALUE
                 : (str_ends_with($key, '_at') ? CardboardLayout::formatTime((string) $value) : (string) $value);
 
             $rows .= '<tr><td>' . $label . '</td><td class="m-mono">'

@@ -150,7 +150,7 @@ final class BulkPublishAction
 
         if ($updated <= 0) {
             return $skipped > 0
-                ? sprintf('%s nothing — %d %s you do not own', $verb, $skipped, $entity)
+                ? sprintf('%s nothing: %d %s you do not own', $verb, $skipped, $entity)
                 : 'No items changed';
         }
 

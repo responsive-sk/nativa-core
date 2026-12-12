@@ -12,9 +12,9 @@ The kernel and the Nativa theme, with no site attached:
 - `src/Modules/Core` and `src/Modules/Database`: routing, the request/response
   pair, middleware discovery, the migrator runner, the SQLite connection
   manager, the asset resolver, markdown rendering and the error pages.
-- `src/Modules/Tooling`: the module catalogue and lifecycle that `bin/cms`
+- `src/Modules/Tooling`: the module catalogue and lifecycle that `bin/nativa`
   drives.
-- `src/Modules/KernelTheme` and `src/Themes/kernel`: the default presentation
+- `src/Modules/KernelTheme` and `src/Modules/Core/Interfaces/HTTP/Theme`: the default presentation
   that needs no build.
 - `modules/`: the catalogue — `Themes/Nativa`, `Settings` (the theme vote),
   `ContentLocale` (the locale mapping every theme asks for), `RestApi` (the
@@ -58,15 +58,15 @@ it.
 ## Run it
 
 ```sh
-php -S 127.0.0.1:8000 -t public
+php -S 127.0.0.1:8000 -t public bin/dev/dev-server-router.php
 ```
 
 `vendor/` is not needed. The runtime has zero Composer packages: `src/init.php`
 installs a PSR-4 fallback loader, and `composer install` is development tooling
-only. The first request, or `php bin/cms migrate`, builds the databases empty.
+only. The first request, or `php bin/nativa migrate`, builds the databases empty.
 The panel is catalogued but not installed, so `/mark` answers 404 until you run
 `make modules-install`; after that it redirects to `/login`, and
-`php bin/cms user:operator` creates an administrator. `RestApi` answers under
+`php bin/nativa user:operator` creates an administrator. `RestApi` answers under
 `/mark/rest`.
 
 ## Database engines
@@ -94,7 +94,7 @@ being ignored, and `dsn` is refused for SQLite, which reads files. The file is
 written atomically with mode `0600` because it holds a password, and it is
 gitignored with the rest of `storage/`. A save applies on the next request —
 the request that saved it already holds its connections — and
-`php bin/cms migrate` builds the new target's tables (the panel refuses an
+`php bin/nativa migrate` builds the new target's tables (the panel refuses an
 empty server only until the save is explicitly confirmed).
 
 PostgreSQL uses one database for every module. Each module gets a schema named
@@ -118,7 +118,7 @@ DB_DATABASE_PREFIX=nativa_
 ```
 
 Either role needs `CREATE` (on the PostgreSQL database, or on the MariaDB
-server), and `php bin/cms migrate` builds every schema or database. Switching
+server), and `php bin/nativa migrate` builds every schema or database. Switching
 back is `DB_DRIVER=sqlite`, or removing the lines.
 
 | Engine | What the role needs | `DB_DSN` | `db:export` / `db:import` |
@@ -142,9 +142,9 @@ make test-mariadb MARIADB_DSN="unix_socket=/run/mysqld/mysqld.sock;user=root;pas
 ## Install a module
 
 ```sh
-php bin/cms module:list                       # what the catalogue carries
-php bin/cms module:add Settings               # copies the closure into src/Modules/
-php bin/cms module:remove Settings --force    # removes it again
+php bin/nativa module:list                       # what the catalogue carries
+php bin/nativa module:add Settings               # copies the closure into src/Modules/
+php bin/nativa module:remove Settings --force    # removes it again
 ```
 
 The catalogue carries the theme, the modules the theme needs and the admin
@@ -181,7 +181,7 @@ bin/build/build-dist.sh --skip-assets --to releases/2026-11-19
 cat releases/2026-11-19/.build-info     # VERSION, COMMIT, VENDOR=absent
 
 # 2. Snapshot first, on the server, before anything moves.
-php bin/cms db:export storage/backups/2026-11-19
+php bin/nativa db:export storage/backups/2026-11-19
 tar czf storage/backups/2026-11-19-files.tgz \
     storage/pages storage/blog storage/blog-images storage/uploads
 
@@ -193,7 +193,7 @@ rsync -a --delete --exclude 'storage/' --exclude '.build-info' \
 install -m 644 releases/2026-11-19/.build-info /var/www/site/.build-info
 
 # 5. Schema on the target (idempotent; the first request would run it anyway).
-php bin/cms migrate
+php bin/nativa migrate
 ```
 
 Then hand `storage/` to the user the web server runs as (`chgrp -R www-data
@@ -214,7 +214,7 @@ inside the artifact before the site exists.
 
 Rollback is the previous release directory plus the snapshot: rsync the older
 `releases/<date>/` back the same way, then
-`php bin/cms db:import storage/backups/<date> --force` if the schema moved. Keep
+`php bin/nativa db:import storage/backups/<date> --force` if the schema moved. Keep
 release directories (they are gitignored, like `dist/`) rather than rebuilding
 one on demand.
 

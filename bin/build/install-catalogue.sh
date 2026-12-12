@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # install-catalogue.sh — install every catalogued module into src/Modules/.
 #
-# `bin/cms module:add` refuses an incomplete CLOSURE and copies nothing, so
+# `bin/nativa module:add` refuses an incomplete CLOSURE and copies nothing, so
 # retrying the set until a pass copies something IS the topological sort: a
 # refusal that names missing dependencies is the graph talking, not a failure.
 # A pass that copies nothing while modules are still pending is a real cycle (or
@@ -36,14 +36,14 @@ while IFS= read -r name; do
     [ "$name" = "Scratch" ] && continue
     pending="$pending $name"
     catalogue=$((catalogue + 1))
-done < <(php bin/cms module:list | sed -n 's/^Catalogued ([0-9]*): //p' | tr ',' '\n' | sed 's/^ *//;s/ *$//')
+done < <(php bin/nativa module:list | sed -n 's/^Catalogued ([0-9]*): //p' | tr ',' '\n' | sed 's/^ *//;s/ *$//')
 
 expected=$((catalogue + 1)) # + KernelTheme
 echo "catalogue to install:$pending (${catalogue} entries, ${expected} expected installed)"
 
 # Installed membership comes from the CLI: a module may live under a group
 # (`src/Modules/Themes/<Name>`), so `-d src/Modules/<Name>` is not the question.
-installed_names=" "$(php bin/cms module:list | sed -n 's/^Installed ([0-9]*): //p' | tr ',' ' ')" "
+installed_names=" "$(php bin/nativa module:list | sed -n 's/^Installed ([0-9]*): //p' | tr ',' ' ')" "
 
 for round in $(seq 1 20); do
     [ -n "${pending// /}" ] || break
@@ -64,7 +64,7 @@ for round in $(seq 1 20); do
                 ;;
         esac
 
-        if out="$(php bin/cms module:add "$name" 2>&1)"; then
+        if out="$(php bin/nativa module:add "$name" 2>&1)"; then
             echo "round $round: ok  installed $name"
             progressed=1
         elif printf '%s' "$out" | grep -q 'missing dependencies'; then
@@ -85,9 +85,9 @@ done
 
 [ -z "${pending// /}" ] || { echo "::error::still pending:$pending"; exit 1; }
 
-php bin/cms module:list
+php bin/nativa module:list
 
-installed="$(php bin/cms module:list | sed -n 's/^Installed (\([0-9]*\)).*/\1/p')"
+installed="$(php bin/nativa module:list | sed -n 's/^Installed (\([0-9]*\)).*/\1/p')"
 [ "$installed" -ge "$expected" ] || {
     echo "::error::only $installed modules installed, expected $expected"
     exit 1

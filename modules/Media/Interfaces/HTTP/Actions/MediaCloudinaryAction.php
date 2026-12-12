@@ -5,7 +5,7 @@ declare(strict_types = 1);
 namespace Modules\Media\Interfaces\HTTP\Actions;
 
 use Modules\Cardboard\Interfaces\HTTP\CardboardLayout;
-use View\ViewRenderer;
+use Modules\Core\Application\Services\View\ViewRenderer;
 use Modules\Core\Infrastructure\Http\Request;
 use Modules\Core\Infrastructure\Http\Response;
 use Modules\Core\Interfaces\HTTP\Attributes\Route;
@@ -54,7 +54,7 @@ final readonly class MediaCloudinaryAction
 
         if (null === $api) {
             return $this->page($this->state(
-                'Cloudinary is not configured — set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET to browse the remote library.',
+                'Cloudinary is not configured. Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET to browse the remote library.',
             ));
         }
 
@@ -111,7 +111,7 @@ final readonly class MediaCloudinaryAction
             'crumbsHtml'    => $this->crumbs('', '', true),
             'foldersHtml'   => $this->folderTiles($api, $rootFolders, '', true),
             'cardsHtml'     => '',
-            'summaryHtml'   => '<span class="m-muted">' . count($rootFolders) . ' folders in the library — open one to see its files.</span>',
+            'summaryHtml'   => '<span class="m-muted">' . count($rootFolders) . ' folders in the library. Open one to see its files.</span>',
             'csrf'          => '',
             'currentFolder' => '',
             'nextHref'      => '',
@@ -131,7 +131,7 @@ final readonly class MediaCloudinaryAction
             try {
                 $vars = $this->browse($api, $landing, '');
                 $vars['noticeHtml'] = CardboardLayout::messages([
-                    'That folder could not be opened — showing ' . ('' !== $landing ? $landing : 'the library root') . '.',
+                    'That folder could not be opened. Showing ' . ('' !== $landing ? $landing : 'the library root') . '.',
                 ], 'err');
 
                 return $vars;
@@ -225,7 +225,7 @@ final readonly class MediaCloudinaryAction
             return CardboardLayout::messages(['One batch takes at most 50 files at a time.'], 'err');
         }
         if ('unreachable' === $error) {
-            return CardboardLayout::messages(['The Cloudinary library could not be reached — nothing was imported.'], 'err');
+            return CardboardLayout::messages(['The Cloudinary library could not be reached. Nothing was imported.'], 'err');
         }
         if ('unconfigured' === $error) {
             return CardboardLayout::messages(['Cloudinary is not configured, so nothing can be deleted.'], 'err');

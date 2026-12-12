@@ -15,17 +15,20 @@ use Modules\Database\Infrastructure\Persistence\ConnectionSummary;
 use Modules\Database\Infrastructure\Persistence\DatabaseConfigFile;
 use Modules\Database\Infrastructure\Persistence\DatabaseTargetProbe;
 use Modules\Database\Infrastructure\Persistence\Driver;
+use Modules\Core\Infrastructure\Env;
 use Modules\PageCache\Application\Services\CacheInvalidator;
 use Modules\Settings\Application\DTOs\MenuItemDTO;
-use Themes\ThemeKernel;
-use Themes\ThemeModule;
-use Themes\ThemePreference;
-use Themes\ThemeRegistry;
-use Themes\ThemeResolver;
-use Themes\ThemeSetting;
-use Themes\ThemeSettings;
-use Themes\ThemeSettingValues;
-use View\ViewRenderer;
+use Modules\Settings\Application\Mail\MailConfiguration;
+use Modules\Settings\Application\Mail\MailTransport;
+use Modules\Core\Interfaces\HTTP\ThemeKernel;
+use Modules\Core\Domain\Contracts\ThemeModule;
+use Modules\Core\Domain\ThemePreference;
+use Modules\Core\Interfaces\HTTP\ThemeRegistry;
+use Modules\Core\Interfaces\HTTP\ThemeResolver;
+use Modules\Core\Domain\ThemeSetting;
+use Modules\Core\Domain\Contracts\ThemeSettings;
+use Modules\Core\Domain\ThemeSettingValues;
+use Modules\Core\Application\Services\View\ViewRenderer;
 
 /**
  * Settings forms — task 9.4.
@@ -45,9 +48,13 @@ use View\ViewRenderer;
 #[Route(path: '/mark/settings/theme', method: 'POST', name: 'mark.settings.theme', handlerMethod: 'saveThemeSettings')]
 #[Route(path: '/mark/settings/nav', method: 'POST', name: 'mark.settings.nav', handlerMethod: 'saveNav')]
 #[Route(path: '/mark/settings/nav/{id}/delete', method: 'POST', name: 'mark.settings.nav.delete', handlerMethod: 'deleteNav')]
+    #[Route(path: '/mark/settings/nav/{id}/key', method: 'POST', name: 'mark.settings.nav.key', handlerMethod: 'updateNavKey')]
 #[Route(path: '/mark/settings/nav/reorder', method: 'POST', name: 'mark.settings.nav.reorder', handlerMethod: 'reorderNav')]
 #[Route(path: '/mark/settings/flush-cache', method: 'POST', name: 'mark.settings.flush-cache', handlerMethod: 'flushCache')]
 #[Route(path: '/mark/settings/database', method: 'POST', name: 'mark.settings.database', handlerMethod: 'saveDatabase')]
+#[Route(path: '/mark/settings/mail', method: 'POST', name: 'mark.settings.mail', handlerMethod: 'saveMail')]
+#[Route(path: '/mark/settings/seo', method: 'POST', name: 'mark.settings.seo', handlerMethod: 'saveSeo')]
+#[Route(path: '/mark/settings/mail/test', method: 'POST', name: 'mark.settings.mail.test', handlerMethod: 'sendTestMail')]
 #[Route(path: '/mark/settings/panel-nav', method: 'POST', name: 'mark.settings.panel-nav', handlerMethod: 'savePanelNav')]
 #[Route(path: '/mark/settings/panel-nav/{id}/toggle', method: 'POST', name: 'mark.settings.panel-nav.toggle', handlerMethod: 'togglePanelNav')]
 #[Route(path: '/mark/settings/panel-nav/{id}/sort', method: 'POST', name: 'mark.settings.panel-nav.sort', handlerMethod: 'sortPanelNav')]
@@ -61,7 +68,10 @@ final class SettingsAction
 
     public function handle(Request $request): Response
     {
-        return Response::html($this->settingsPage());
+        $tab = $request->query('tab');
+        $activeTab = is_string($tab) && '' !== $tab ? $tab : 'general';
+
+        return Response::html($this->settingsPage([], $activeTab));
     }
 
     /**
@@ -69,12 +79,13 @@ final class SettingsAction
      *
      * @param list<string> $errors
      */
-    private function settingsPage(array $errors = []): string
+    private function settingsPage(array $errors = [], string $activeTab = 'general', string $notice = ''): string
     {
         $settings = CardboardServices::settings();
         $all = $settings->all();
         $csrf = CardboardLayout::csrfField();
         $errorHtml = CardboardLayout::messages($errors, 'err');
+        $noticeHtml = '' === $notice ? '' : CardboardLayout::messages([$notice]);
 
         $siteName = CardboardLayout::e(is_string($all['site_name'] ?? null) ? $all['site_name'] : '');
         $siteDescription = CardboardLayout::e(is_string($all['site_description'] ?? null) ? $all['site_description'] : '');
@@ -102,8 +113,10 @@ final class SettingsAction
             $csrf,
             $this->url('mark.settings.panel-nav'),
         );
+        $mailCard = $this->mailCard($csrf, $all);
+        $seoCard = $this->seoCard($csrf, $all);
 
-        $content = ViewRenderer::render('Modules/Cardboard/Interfaces/HTTP/templates/settings-form.phtml', ['url' => $this->urlBuilder(), 'settingsTabs' => CardboardLayout::settingsTabs($this->urlBuilder(), 'general'), 'databaseCard' => $this->databaseCard($csrf), 'adminEmail' => $adminEmail, 'panelNavTable' => $panelNavTable, 'declaredNavTable' => $declaredNavTable, 'csrf' => $csrf, 'errorHtml' => $errorHtml, 'iconOptions' => $iconOptions, 'layoutSelect' => $layoutSelect, 'locale' => $locale, 'navTable' => $navTable, 'parentOptions' => $parentOptions, 'regChecked' => $regChecked, 'siteDescription' => $siteDescription, 'siteName' => $siteName, 'themeSelect' => $themeSelect, 'themeSettingsCard' => $themeSettingsCard, 'timezone' => $timezone, 'tokenTable' => $tokenTable]);
+        $content = ViewRenderer::render('Modules/Cardboard/Interfaces/HTTP/templates/settings-form.phtml', ['url' => $this->urlBuilder(), 'activeTab' => $activeTab, 'settingsTabs' => CardboardLayout::settingsTabs($this->urlBuilder(), $activeTab), 'databaseCard' => $this->databaseCard($csrf), 'mailCard' => $mailCard, 'seoCard' => $seoCard, 'noticeHtml' => $noticeHtml, 'adminEmail' => $adminEmail, 'panelNavTable' => $panelNavTable, 'declaredNavTable' => $declaredNavTable, 'csrf' => $csrf, 'errorHtml' => $errorHtml, 'iconOptions' => $iconOptions, 'layoutSelect' => $layoutSelect, 'locale' => $locale, 'navTable' => $navTable, 'parentOptions' => $parentOptions, 'regChecked' => $regChecked, 'siteDescription' => $siteDescription, 'siteName' => $siteName, 'themeSelect' => $themeSelect, 'themeSettingsCard' => $themeSettingsCard, 'timezone' => $timezone, 'tokenTable' => $tokenTable]);
 
         return CardboardLayout::render(
             'Settings',
@@ -142,11 +155,11 @@ final class SettingsAction
     ): string {
         $engine = CardboardLayout::e($summary->driver)
             . ($summary->driverIsDefault
-                ? ' <span class="m-muted">(default — nothing sets <code>DB_DRIVER</code>)</span>'
+                ? ' <span class="m-muted">(default: nothing sets <code>DB_DRIVER</code>)</span>'
                 : '');
 
         $dsn = '' === $summary->dsn
-            ? '<span class="m-muted">Not set — SQLite reads a file per module from <code>storage/data/</code>.</span>'
+            ? '<span class="m-muted">Not set. SQLite reads a file per module from <code>storage/data/</code>.</span>'
             : '<code>' . CardboardLayout::e($summary->dsn) . '</code>';
 
         $moduleDatabases = match (true) {
@@ -165,7 +178,7 @@ final class SettingsAction
             . '<h2 class="m-heading">Database</h2>'
             . '<p class="m-muted m-card-intro">Where this panel keeps its data. Values are read at boot from'
             . ' the process environment, then <code>.env</code>, then <code>' . DatabaseConfigFile::relativePath()
-            . '</code> — the first layer that sets a key wins. Saving this form writes the file and takes effect'
+            . '</code>. The first layer that sets a key wins. Saving this form writes the file and takes effect'
             . ' on the next request.</p>'
             . $noticeHtml
             . '<table class="m-table"><thead><tr><th>Setting</th><th>Value</th><th>Set by</th></tr></thead><tbody>'
@@ -176,7 +189,7 @@ final class SettingsAction
             . '</tbody></table>'
             . self::databaseForm($summary, $file, $csrf, $actionUrl)
             . '<p class="m-muted m-hint m-hint--tight">Passwords are masked here, and the file is written with mode'
-            . ' <code>0600</code> because it holds one. After switching engines run <code>php bin/cms migrate</code>'
+            . ' <code>0600</code> because it holds one. After switching engines run <code>php bin/nativa migrate</code>'
             . ' and move the data with <code>db:export</code> / <code>db:import</code>.</p>'
             . '</div>';
     }
@@ -222,8 +235,8 @@ final class SettingsAction
             . CardboardLayout::e($prefix) . '"></label>'
             . '</div>'
             . '<div class="m-check"><input type="checkbox" id="confirm_empty" name="confirm_empty" value="on">'
-            . '<label for="confirm_empty">The target is ready — empty is fine, I will run'
-            . ' <code>php bin/cms migrate</code> right after saving</label></div>'
+            . '<label for="confirm_empty">The target is ready: empty is fine, I will run'
+            . ' <code>php bin/nativa migrate</code> right after saving</label></div>'
             . '<p><button class="m-btn" type="submit">Save to <code>' . DatabaseConfigFile::relativePath()
             . '</code></button></p>'
             . '</form>';
@@ -254,6 +267,457 @@ final class SettingsAction
             $csrf,
             $this->url('mark.settings.database'),
         );
+    }
+
+    /**
+     * The Mail tab: one transport choice, its fields, and the active answer.
+     *
+     * Public and static so the form is testable without auth or a database.
+     * The stored API key is never read into an input value; the card can say
+     * that one is configured and nothing more.
+     *
+     * @param array<string, mixed> $stored
+     */
+    public static function renderMailCard(
+        MailConfiguration $configuration,
+        array $stored,
+        string $csrf = '',
+        string $actionUrl = '',
+        string $testActionUrl = '',
+        string $testRecipient = '',
+    ): string {
+        $from = is_string($stored[MailConfiguration::KEY_FROM] ?? null)
+            ? $stored[MailConfiguration::KEY_FROM]
+            : '';
+        $sendmailPath = is_string($stored[MailConfiguration::KEY_SENDMAIL_PATH] ?? null)
+            ? $stored[MailConfiguration::KEY_SENDMAIL_PATH]
+            : '';
+        $apiUrl = is_string($stored[MailConfiguration::KEY_API_URL] ?? null)
+            ? $stored[MailConfiguration::KEY_API_URL]
+            : '';
+
+        $options = '';
+        foreach (MailTransport::storable() as $transport) {
+            $selected = $transport === $configuration->configured ? ' selected' : '';
+            $options .= '<option value="' . CardboardLayout::e($transport->value) . '"' . $selected . '>'
+                . CardboardLayout::e($transport->label()) . '</option>';
+        }
+
+        $active = CardboardLayout::e($configuration->resolved->label());
+        $transportSource = self::mailValueSource($stored, MailConfiguration::KEY_TRANSPORT, '');
+        $fromSource = self::mailValueSource($stored, MailConfiguration::KEY_FROM, MailConfiguration::ENV_FROM);
+        $keyState = '' !== $configuration->apiKey ? 'Configured' : 'Not set';
+        $problem = null === $configuration->problem
+            ? ''
+            : '<p class="m-hint m-hint--tight">' . CardboardLayout::e($configuration->problem) . '</p>';
+
+        $deliveryNote = '';
+
+        if (null === $configuration->problem && MailTransport::Disabled === $configuration->resolved) {
+            $deliveryNote = MailTransport::Disabled === $configuration->configured
+                ? 'Mail delivery is disabled; messages and the test will not be sent.'
+                : 'No transport is configured; messages and the test will be dropped.'
+                . ' Choose Sendmail or HTTP and save first.';
+            $deliveryNote = '<p class="m-hint m-hint--tight">' . CardboardLayout::e($deliveryNote) . '</p>';
+        }
+
+        $form = '';
+        $testForm = '';
+
+        if ('' !== $csrf && '' !== $actionUrl) {
+            $form = '<form class="m-form" method="POST" action="' . CardboardLayout::e($actionUrl) . '">'
+                . $csrf
+                . '<label for="mail_transport">Transport</label>'
+                . '<select id="mail_transport" name="mail_transport">' . $options . '</select>'
+                . '<p class="m-muted m-hint m-hint--tight">Automatic keeps the previous behaviour:'
+                . ' the development log in development; outside it HTTP when an endpoint and a sender'
+                . ' are set, sendmail when only the sender is, and nothing when it is empty.'
+                . ' An explicit choice overrides it.</p>'
+                . '<label for="mail_from">Sender address</label>'
+                . '<input type="email" id="mail_from" name="mail_from" value="'
+                . CardboardLayout::e($from) . '" placeholder="no-reply@example.com">'
+                . '<p class="m-muted m-hint m-hint--tight">Effective sender: '
+                . CardboardLayout::e('' === $configuration->from ? 'not set' : $configuration->from)
+                . ' (' . CardboardLayout::e($fromSource) . '). Required for Sendmail and HTTP.</p>'
+                . '<label for="mail_sendmail_path">Sendmail binary</label>'
+                . '<input type="text" id="mail_sendmail_path" name="mail_sendmail_path" value="'
+                . CardboardLayout::e($sendmailPath) . '" placeholder="'
+                . CardboardLayout::e(MailConfiguration::DEFAULT_SENDMAIL_PATH) . '">'
+                . '<p class="m-muted m-hint m-hint--tight">Absolute path to the local MTA. Empty uses '
+                . '<code>MAIL_SENDMAIL_PATH</code>, then <code>'
+                . CardboardLayout::e(MailConfiguration::DEFAULT_SENDMAIL_PATH) . '</code>.</p>'
+                . '<label for="mail_api_url">HTTP endpoint</label>'
+                . '<input type="url" id="mail_api_url" name="mail_api_url" value="'
+                . CardboardLayout::e($apiUrl) . '" placeholder="https://api.example.com/emails">'
+                . '<label for="mail_api_key">API key</label>'
+                . '<input type="password" id="mail_api_key" name="mail_api_key" value=""'
+                . ' autocomplete="new-password" placeholder="Leave blank to keep the stored key">'
+                . '<p class="m-muted m-hint m-hint--tight">Key: ' . CardboardLayout::e($keyState)
+                . '. The stored value is never shown here.</p>'
+                . '<div class="m-check"><input type="checkbox" id="clear_mail_api_key"'
+                . ' name="clear_mail_api_key" value="on">'
+                . '<label for="clear_mail_api_key">Remove the stored API key</label></div>'
+                . '<div><button class="m-btn m-btn-primary" type="submit">Save mail settings</button></div>'
+                . '</form>';
+
+            $recipient = trim($testRecipient);
+
+            if ('' === $recipient) {
+                $recipient = $configuration->from;
+            }
+
+            $testForm = '<form class="m-form m-form--after-table" method="POST" action="'
+                . CardboardLayout::e($testActionUrl) . '">'
+                . $csrf
+                . '<label for="mail_test_to">Test recipient</label>'
+                . '<input type="email" id="mail_test_to" name="mail_test_to" value="'
+                . CardboardLayout::e($recipient) . '" placeholder="you@example.com" required>'
+                . '<p class="m-muted m-hint m-hint--tight">Sends one message through the saved transport.'
+                . ' Save any change above before testing it.</p>'
+                . '<div><button class="m-btn m-btn-ghost" type="submit">Send test mail</button></div>'
+                . '</form>';
+        }
+
+        return '<div class="m-card" id="mail">'
+            . '<h2 class="m-heading">Mail delivery</h2>'
+            . '<p class="m-muted m-card-intro">Where this site sends mail. The active transport is '
+            . '<strong>' . $active . '</strong> (' . CardboardLayout::e($transportSource) . ').</p>'
+            . $problem
+            . $deliveryNote
+            . $form
+            . $testForm
+            . '</div>';
+    }
+
+    /**
+     * The card as this request sees it.
+     *
+     * @param array<string, mixed> $stored
+     */
+    /**
+     * The card as this request sees it.
+     *
+     * @param array<string, mixed> $stored
+     */
+    private function seoCard(string $csrf, array $stored): string
+    {
+        return self::renderSeoCard($stored, $csrf, $this->url('mark.settings.seo'));
+    }
+
+    /**
+     * Pure renderer for the SEO tab.
+     *
+     * @param array<string, mixed> $stored
+     */
+    public static function renderSeoCard(array $stored, string $csrf = '', string $actionUrl = ''): string
+    {
+        $get = static fn (string $key): string => is_string($stored[$key] ?? null) ? $stored[$key] : '';
+
+        $titleDefault = CardboardLayout::e($get(\Modules\Settings\Application\Seo\SeoSettings::KEY_TITLE_DEFAULT));
+        $description = CardboardLayout::e($get(\Modules\Settings\Application\Seo\SeoSettings::KEY_DESCRIPTION));
+        $ogImage = CardboardLayout::e($get(\Modules\Settings\Application\Seo\SeoSettings::KEY_OG_IMAGE));
+        $twitter = CardboardLayout::e($get(\Modules\Settings\Application\Seo\SeoSettings::KEY_TWITTER_HANDLE));
+        $canonical = CardboardLayout::e($get(\Modules\Settings\Application\Seo\SeoSettings::KEY_CANONICAL_BASE));
+        $robots = CardboardLayout::e($get(\Modules\Settings\Application\Seo\SeoSettings::KEY_ROBOTS_DEFAULT));
+        $sitemapChecked = '0' !== (string) ($stored[\Modules\Settings\Application\Seo\SeoSettings::KEY_SITEMAP_ENABLED] ?? '1') ? ' checked' : '';
+        $orgName = CardboardLayout::e($get(\Modules\Settings\Application\Seo\SeoSettings::KEY_ORG_NAME));
+        $orgLogo = CardboardLayout::e($get(\Modules\Settings\Application\Seo\SeoSettings::KEY_ORG_LOGO));
+        $orgUrl = CardboardLayout::e($get(\Modules\Settings\Application\Seo\SeoSettings::KEY_ORG_URL));
+
+        $form = '';
+
+        if ('' !== $csrf && '' !== $actionUrl) {
+            $form = '<form class="m-form" method="POST" action="' . CardboardLayout::e($actionUrl) . '">'
+                . $csrf
+                . '<label for="seo_title_default">Default title</label>'
+                . '<input type="text" id="seo_title_default" name="seo_title_default" value="' . $titleDefault . '">'
+                . '<label for="seo_description">Default description</label>'
+                . '<textarea id="seo_description" name="seo_description">' . $description . '</textarea>'
+                . '<label for="seo_og_image">OG image URL</label>'
+                . '<input type="url" id="seo_og_image" name="seo_og_image" value="' . $ogImage . '">'
+                . '<label for="seo_twitter_handle">Twitter handle</label>'
+                . '<input type="text" id="seo_twitter_handle" name="seo_twitter_handle" value="' . $twitter . '">'
+                . '<label for="seo_canonical_base">Canonical base URL</label>'
+                . '<input type="url" id="seo_canonical_base" name="seo_canonical_base" value="' . $canonical . '">'
+                . '<label for="seo_robots_default">Robots default</label>'
+                . '<input type="text" id="seo_robots_default" name="seo_robots_default" value="' . $robots . '">'
+                . '<div class="m-check"><input type="checkbox" id="seo_sitemap_enabled" name="seo_sitemap_enabled" value="on"' . $sitemapChecked . '>'
+                . '<label for="seo_sitemap_enabled">Sitemap enabled</label></div>'
+                . '<label for="seo_org_name">Organization name</label>'
+                . '<input type="text" id="seo_org_name" name="seo_org_name" value="' . $orgName . '">'
+                . '<label for="seo_org_logo">Organization logo URL</label>'
+                . '<input type="url" id="seo_org_logo" name="seo_org_logo" value="' . $orgLogo . '">'
+                . '<label for="seo_org_url">Organization URL</label>'
+                . '<input type="url" id="seo_org_url" name="seo_org_url" value="' . $orgUrl . '">'
+                . '<div><button class="m-btn m-btn-primary" type="submit">Save SEO settings</button></div>'
+                . '</form>';
+        }
+
+        return '<div class="m-card" id="seo">'
+            . '<h2 class="m-heading">SEO</h2>'
+            . $form
+            . '</div>';
+    }
+
+    private function mailCard(string $csrf, array $stored): string
+    {
+        $adminEmail = is_string($stored['admin_email'] ?? null) ? $stored['admin_email'] : '';
+
+        return self::renderMailCard(
+            MailConfiguration::fromStored($stored),
+            $stored,
+            $csrf,
+            $this->url('mark.settings.mail'),
+            $this->url('mark.settings.mail.test'),
+            $adminEmail,
+        );
+    }
+
+    /**
+     * Save the Mail tab.
+     *
+     * Four gates before anything is written: the transport must be one of the
+     * four storable words, the sender must be an address when present, the
+     * endpoint must be HTTP(S), and a sendmail path must be absolute and
+     * executable. A selected transport that still has no effective sender is
+     * refused, counting the environment fallback.
+     */
+    public function saveMail(Request $request): Response
+    {
+        $transport = MailTransport::tryFrom(trim($request->bodyString(MailConfiguration::KEY_TRANSPORT)));
+
+        if (null === $transport || MailTransport::Log === $transport) {
+            return Response::html($this->settingsPage([
+                'Mail transport must be one of: auto, sendmail, http, disabled.',
+            ], 'mail'));
+        }
+
+        $from = trim($request->bodyString(MailConfiguration::KEY_FROM));
+
+        if ('' !== $from && false === filter_var($from, FILTER_VALIDATE_EMAIL)) {
+            return Response::html($this->settingsPage([
+                'The sender address is not a valid email address.',
+            ], 'mail'));
+        }
+
+        $sendmailPath = trim($request->bodyString(MailConfiguration::KEY_SENDMAIL_PATH));
+
+        if ('' !== $sendmailPath && (!str_starts_with($sendmailPath, '/') || !is_executable($sendmailPath))) {
+            return Response::html($this->settingsPage([
+                'The sendmail path must be an absolute path to an executable file.',
+            ], 'mail'));
+        }
+
+        $apiUrl = trim($request->bodyString(MailConfiguration::KEY_API_URL));
+
+        if ('' !== $apiUrl && !self::isHttpUrl($apiUrl)) {
+            return Response::html($this->settingsPage([
+                'The HTTP endpoint must be an absolute http or https URL.',
+            ], 'mail'));
+        }
+
+        $settings = CardboardServices::settings();
+        $stored = $settings->all();
+        $existingKey = is_string($stored[MailConfiguration::KEY_API_KEY] ?? null)
+            ? trim($stored[MailConfiguration::KEY_API_KEY])
+            : '';
+        $postedKey = trim($request->bodyString(MailConfiguration::KEY_API_KEY));
+        $clearKey = 'on' === $request->bodyString('clear_mail_api_key');
+        $apiKey = $clearKey ? '' : ('' !== $postedKey ? $postedKey : $existingKey);
+
+        $candidate = [
+            MailConfiguration::KEY_TRANSPORT     => $transport->value,
+            MailConfiguration::KEY_FROM          => $from,
+            MailConfiguration::KEY_SENDMAIL_PATH => $sendmailPath,
+            MailConfiguration::KEY_API_URL       => $apiUrl,
+            MailConfiguration::KEY_API_KEY       => $apiKey,
+        ];
+        $configuration = MailConfiguration::fromStored($candidate);
+
+        if (MailTransport::Sendmail === $transport && '' === $configuration->from) {
+            return Response::html($this->settingsPage([
+                'Sendmail needs a sender address. Set mail_from or MAIL_FROM.',
+            ], 'mail'));
+        }
+
+        if (MailTransport::Http === $transport && ('' === $configuration->apiUrl || '' === $configuration->from)) {
+            return Response::html($this->settingsPage([
+                'HTTP mail needs an endpoint and a sender address. Set them here or in MAIL_API_URL and MAIL_FROM.',
+            ], 'mail'));
+        }
+
+        $settings->set(MailConfiguration::KEY_TRANSPORT, $transport->value, 'mail', false);
+        $settings->set(MailConfiguration::KEY_FROM, $from, 'mail', false);
+        $settings->set(MailConfiguration::KEY_SENDMAIL_PATH, $sendmailPath, 'mail', false);
+        $settings->set(MailConfiguration::KEY_API_URL, $apiUrl, 'mail', false);
+        $settings->set(MailConfiguration::KEY_API_KEY, $apiKey, 'mail', false);
+
+        \Modules\Audit\Interfaces\HTTP\AuditServices::log(
+            'settings.mail',
+            'settings',
+            'Saved the mail transport (' . $transport->value . ')',
+            $request->getClientIp(),
+        );
+
+        return Response::redirect($this->url('mark.settings') . '?tab=mail');
+    }
+
+    /**
+     * Save the SEO tab.
+     */
+    public function saveSeo(Request $request): Response
+    {
+        $settings = CardboardServices::settings();
+
+        $fields = [
+            \Modules\Settings\Application\Seo\SeoSettings::KEY_TITLE_DEFAULT,
+            \Modules\Settings\Application\Seo\SeoSettings::KEY_DESCRIPTION,
+            \Modules\Settings\Application\Seo\SeoSettings::KEY_TWITTER_HANDLE,
+            \Modules\Settings\Application\Seo\SeoSettings::KEY_ROBOTS_DEFAULT,
+            \Modules\Settings\Application\Seo\SeoSettings::KEY_ORG_NAME,
+        ];
+
+        $urlFields = [
+            \Modules\Settings\Application\Seo\SeoSettings::KEY_OG_IMAGE,
+            \Modules\Settings\Application\Seo\SeoSettings::KEY_CANONICAL_BASE,
+            \Modules\Settings\Application\Seo\SeoSettings::KEY_ORG_LOGO,
+            \Modules\Settings\Application\Seo\SeoSettings::KEY_ORG_URL,
+        ];
+
+        foreach ($urlFields as $key) {
+            $value = trim($request->bodyString($key));
+
+            if ('' !== $value && !self::isHttpUrl($value)) {
+                return Response::html($this->settingsPage([
+                    'The ' . $key . ' must be an absolute http or https URL.',
+                ], 'seo'));
+            }
+        }
+
+        foreach ($fields as $key) {
+            $settings->set($key, trim($request->bodyString($key)), 'seo', false);
+        }
+
+        foreach ($urlFields as $key) {
+            $settings->set($key, trim($request->bodyString($key)), 'seo', false);
+        }
+
+        $sitemap = 'on' === $request->bodyString(\Modules\Settings\Application\Seo\SeoSettings::KEY_SITEMAP_ENABLED);
+        $settings->set(
+            \Modules\Settings\Application\Seo\SeoSettings::KEY_SITEMAP_ENABLED,
+            $sitemap ? '1' : '0',
+            'seo',
+            false,
+        );
+
+        \Modules\Audit\Interfaces\HTTP\AuditServices::log(
+            'settings.seo',
+            'settings',
+            'Saved the SEO settings',
+            $request->getClientIp(),
+        );
+
+        // Flush page cache via CacheInvalidator if available.
+        if (class_exists('Modules\\PageCache\\Application\\Services\\CacheInvalidator')) {
+            \Modules\PageCache\Application\Services\CacheInvalidator::flush();
+        }
+
+        return Response::redirect($this->url('mark.settings') . '?tab=seo');
+    }
+
+    /**
+     * Send one test message through the saved transport.
+     *
+     * The recipient is required and validated; the transport is whatever the
+     * Mail tab would use now, not the unsaved values of the form above. A
+     * disabled or misconfigured transport answers with the mailer's false
+     * instead of pretending the message left.
+     */
+    public function sendTestMail(Request $request): Response
+    {
+        $to = trim($request->bodyString('mail_test_to'));
+
+        if ('' === $to || false === filter_var($to, FILTER_VALIDATE_EMAIL)) {
+            return Response::html($this->settingsPage([
+                'Enter a valid recipient address for the test message.',
+            ], 'mail'));
+        }
+
+        $configuration = \Modules\Users\Infrastructure\Mail\MailerFactory::configuration();
+
+        if (MailTransport::Disabled === $configuration->resolved) {
+            $reason = $configuration->problem;
+
+            if (null === $reason) {
+                $reason = MailTransport::Disabled === $configuration->configured
+                    ? 'Mail delivery is disabled in the saved settings.'
+                    : 'No mail transport is configured. Choose Sendmail or HTTP in the Mail tab, fill its fields, and save.';
+            }
+
+            return Response::html($this->settingsPage([
+                $reason . ' The test message was not sent.',
+            ], 'mail'));
+        }
+
+        $sent = \Modules\Users\Infrastructure\Mail\MailerFactory::create()->send(
+            $to,
+            'Test mail from the Mark panel',
+            "This is a test message from the Mark panel.\n\n"
+            . 'Transport: ' . $configuration->resolved->label() . "\n"
+            . 'Sender: ' . $configuration->from . "\n\n"
+            . 'If you received it, mail delivery works.',
+        );
+
+        if (!$sent) {
+            return Response::html($this->settingsPage([
+                'The test message was not sent by ' . $configuration->resolved->label()
+                . '. Check the transport settings and the server error log.',
+            ], 'mail'));
+        }
+
+        \Modules\Audit\Interfaces\HTTP\AuditServices::log(
+            'settings.mail.test',
+            'settings',
+            'Sent a test mail through ' . $configuration->resolved->label(),
+            $request->getClientIp(),
+        );
+
+        return Response::html($this->settingsPage([], 'mail',
+            'Test message accepted by ' . $configuration->resolved->label() . ' for ' . $to . '.',
+        ));
+    }
+
+    private static function isHttpUrl(string $url): bool
+    {
+        if (false === filter_var($url, FILTER_VALIDATE_URL)) {
+            return false;
+        }
+
+        $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+
+        return in_array($scheme, ['http', 'https'], true);
+    }
+
+    /**
+     * Which layer supplied a value: a stored row, its environment fallback, or
+     * the default. The card says this beside the active transport, so a save
+     * the environment shadows does not look like a save that did nothing.
+     *
+     * @param array<string, mixed> $stored
+     */
+    private static function mailValueSource(array $stored, string $key, string $envKey): string
+    {
+        $value = $stored[$key] ?? null;
+
+        if (is_string($value) && '' !== trim($value)) {
+            return 'settings';
+        }
+
+        if ('' !== $envKey && '' !== trim((string) (Env::get($envKey) ?? ''))) {
+            return 'environment';
+        }
+
+        return 'default';
     }
 
     /**
@@ -411,7 +875,7 @@ final class SettingsAction
         }
 
         return '<div class="m-card">'
-            . '<h2 class="m-heading">Theme settings — ' . $themeName . '</h2>'
+            . '<h2 class="m-heading">Theme settings · ' . $themeName . '</h2>'
             . '<p class="m-muted m-card-intro">Options this theme declares. Stored per theme, so switching back restores them.</p>'
             . '<form class="m-form" method="POST" action="' . CardboardLayout::e($url('mark.settings.theme')) . '">'
             . $csrf
@@ -570,11 +1034,15 @@ final class SettingsAction
      * The panel-navigation table: one row per item, plus the drag toolbar and
      * the "Save order" button the shared widget binds to.
      *
-     * @param list<array{id: string, label: string, href: string, sort_order: int, is_active: bool, icon: string, parent_id: ?string}> $items
-     * @param list<array{id: string, label: string, href: string, sort_order: int, is_active: bool, icon: string, parent_id: ?string}> $stored
+     * @param list<array{id: string, label: string, href: string, sort_order: int, is_active: bool, icon: string, parent_id: ?string, label_key?: string}> $items
+     * @param list<array{id: string, label: string, href: string, sort_order: int, is_active: bool, icon: string, parent_id: ?string, label_key?: string}> $stored
      */
     private function panelNavTable(array $items, array $stored, string $csrf): string
     {
+        // A declaration has no row to write, so only a stored item carries an
+        // editable key. The check is by id: the merged set keeps the row's id
+        // and a declaration keeps the id it was registered under.
+        $storedIds = array_map(static fn (array $row): string => (string) $row['id'], $stored);
         $rows = '';
 
         foreach ($items as $item) {
@@ -598,9 +1066,13 @@ final class SettingsAction
                 . $this->moveParentOptions($stored, $item['id'], $item['parent_id'] ?? null) . '</select>';
             $indent = $isChild ? ' class="m-nav-row--child"' : '';
             $prefix = $isChild ? '<span class="m-nav-row__branch">└</span> ' : '';
+            $keyCell = in_array((string) $item['id'], $storedIds, true)
+                ? $this->navKeyForm((string) $item['id'], (string) ($item['label_key'] ?? ''), $csrf)
+                : '';
             $rows .= "<tr data-nav-id=\"{$itemId}\" draggable=\"true\"{$indent}>
                 <td class=\"m-drag-handle\" title=\"Drag to reorder\">⋮⋮</td>
                 <td><span class=\"{$statusClass}\">{$prefix}{$label}</span></td>
+                <td>{$keyCell}</td>
                 <td><code>{$href}</code></td>
                 <td>                        <form method=\"POST\" action=\"{$iconUrl}\" class=\"m-inline-form m-inline-form--icon\">
                         {$csrf}
@@ -632,7 +1104,7 @@ final class SettingsAction
         }
 
         if ('' === $rows) {
-            return '<p class="m-muted">No admin nav items — using defaults.</p>';
+            return '<p class="m-muted">No admin nav items. Using defaults.</p>';
         }
 
         // The add form accepts two rows with one name, and the sidebar then
@@ -650,7 +1122,7 @@ final class SettingsAction
 
             $warning .= '<div class="cba-msg cba-msg--err">Two or more nav items share a name: '
                 . $names
-                . '. A shared name marks neither item active — rename one of them.</div>';
+                . '. A shared name marks neither item active. Rename one of them.</div>';
         }
 
         // The sidebar drops a link no GET route serves — right, and silent: the
@@ -708,7 +1180,7 @@ final class SettingsAction
                 ? '<span class="m-badge m-badge-info">Overridden by a row</span>'
                 : '<span class="m-badge m-badge-gray">Code only</span>';
             $parent = null === $item['parent_id']
-                ? '<span class="m-muted">—</span>'
+                ? '<span class="m-muted">' . CardboardLayout::EMPTY_VALUE . '</span>'
                 : CardboardLayout::e($labelsById[$item['parent_id']] ?? $item['parent_id']);
 
             // A declaration cannot be a parent: `menu_items.parent_item_id`
@@ -734,14 +1206,14 @@ final class SettingsAction
                 . '<td>' . $item['sort_order'] . '</td>'
                 . '<td>' . CardboardLayout::e($item['icon']) . '</td>'
                 . '<td>' . $parent . '</td>'
-                . '<td>' . CardboardLayout::e($item['permission'] ?? '—') . '</td>'
+                . '<td>' . CardboardLayout::e($item['permission'] ?? CardboardLayout::EMPTY_VALUE) . '</td>'
                 . '<td>' . $source . '</td>'
                 . '<td>' . $addCell . '</td>'
                 . '</tr>';
         }
 
         return '<h3 class="m-heading">Declared in code</h3>'
-            . '<p class="m-muted m-card-intro">Each installed module declares its own entry. A stored row with the same href overrides the declaration — that is what the table above edits; add one below to relabel a declared item or change its order.</p>'
+            . '<p class="m-muted m-card-intro">Each installed module declares its own entry. A stored row with the same href overrides the declaration, which is what the table above edits; add one below to relabel a declared item or change its order.</p>'
             . '<div class="m-table-scroll"><table class="m-table m-table--wide"><thead><tr>'
             . '<th>Label</th><th>Href</th><th>Order</th><th>Icon</th><th>Parent</th><th>Permission</th><th>Source</th><th>Row</th>'
             . '</tr></thead><tbody>' . $rows . '</tbody></table></div>';
@@ -765,11 +1237,14 @@ final class SettingsAction
             $itemId = CardboardLayout::e((string) $item['id']);
             $label = CardboardLayout::e((string) $item['label']);
             $href = CardboardLayout::e((string) $item['href']);
+            $labelKey = (string) ($item['label_key'] ?? '');
             $iconDelete = CardboardLayout::iconDelete();
             $deleteUrl = $this->url('mark.settings.nav.delete', ['id' => $itemId]);
+            $keyForm = $this->navKeyForm((string) $item['id'], $labelKey, $csrf);
             $rows .= "<tr data-nav-id=\"{$itemId}\" draggable=\"true\">"
                 . '<td class="m-drag-handle" title="Drag to reorder">⋮⋮</td>'
                 . "<td>{$label}</td>"
+                . '<td>' . $keyForm . '</td>'
                 . "<td><code>{$href}</code></td>"
                 . '<td>'
                 . "<form method=\"POST\" action=\"{$deleteUrl}\" class=\"m-inline-form\">"
@@ -792,8 +1267,31 @@ final class SettingsAction
             . '</div>'
             . '<div class="m-table-scroll"><table class="m-table" id="header-nav-table" data-nav-table'
             . ' data-reorder-url="' . CardboardLayout::e($this->url('mark.settings.nav.reorder')) . '">'
-            . '<thead><tr><th class="m-table__cell--drag"></th><th>Label</th><th>Href</th><th></th></tr></thead>'
+            . '<thead><tr><th class="m-table__cell--drag"></th><th>Label</th><th>Key</th><th>Href</th><th></th></tr></thead>'
             . "<tbody>{$rows}</tbody></table></div>";
+    }
+
+    /**
+     * The inline translation-key form one stored row carries.
+     *
+     * Both nav tables write the same `menu_items` column and post to the same
+     * route, so the control has one owner rather than two copies that drift.
+     * The field is sized to the key it holds and capped at 48 characters:
+     * a fixed twelve clipped `nav.some.rather.long.translation.key` to its
+     * first dozen characters, so the row read as holding a key it did not.
+     * A blank field clears the key, and the stored label is then what renders.
+     */
+    private function navKeyForm(string $id, string $labelKey, string $csrf): string
+    {
+        $keySize = max(12, min(48, strlen($labelKey) + 1));
+
+        return '<form method="POST" action="' . CardboardLayout::e($this->url('mark.settings.nav.key', ['id' => $id]))
+            . '" class="m-inline-form m-inline-form--icon">'
+            . $csrf
+            . '<input type="text" class="m-input" name="label_key" size="' . $keySize . '" value="' . CardboardLayout::e($labelKey) . '"'
+            . ' placeholder="nav.contact" title="Translation key; blank keeps the label as typed">'
+            . '<button class="m-btn m-btn-sm" title="Save key">✓</button>'
+            . '</form>';
     }
 
     public function saveSite(Request $request): Response
@@ -903,7 +1401,7 @@ final class SettingsAction
 
             if (0 === $tables && 'on' !== $request->bodyString('confirm_empty')) {
                 return Response::html($this->settingsPage([
-                    'The target holds no tables yet. Running php bin/cms migrate after saving builds them;'
+                    'The target holds no tables yet. Running php bin/nativa migrate after saving builds them;'
                     . ' tick "The target is ready" to save anyway.',
                 ]));
             }
@@ -1015,6 +1513,10 @@ final class SettingsAction
     {
         $label = trim($request->bodyString('label'));
         $href = trim($request->bodyString('href'));
+        // Optional: the Locales module answers this key per request language,
+        // so one stored row renders in every language. Blank leaves the label
+        // as typed; a key without a translation falls back to it too.
+        $labelKey = trim($request->bodyString('label_key'));
         $sortRaw = $request->body('sort_order');
         $sort = is_numeric($sortRaw) ? (int) $sortRaw : 0;
 
@@ -1028,7 +1530,7 @@ final class SettingsAction
         }
 
         if ('' !== $label && '' !== $href) {
-            CardboardServices::menu()->create($label, $href, 'header', $sort);
+            CardboardServices::menu()->create($label, $href, 'header', $sort, labelKey: $labelKey);
             CacheInvalidator::flush();
             \Modules\Audit\Interfaces\HTTP\AuditServices::log('settings.nav', 'settings', 'Added nav item ' . $label, $request->getClientIp());
         }
@@ -1044,6 +1546,33 @@ final class SettingsAction
             CardboardServices::menu()->delete($id);
             CacheInvalidator::flush();
             \Modules\Audit\Interfaces\HTTP\AuditServices::log('settings.nav.delete', 'settings', 'Deleted nav item ' . $id, $request->getClientIp());
+        }
+
+        return Response::redirect($this->url('mark.settings'));
+    }
+
+    /**
+     * Store the translation key of a stored header row.
+     *
+     * The add form could set a key and nothing could change one, so fixing a
+     * wrong key meant delete and re-add, losing the row's order and its audit
+     * trail. A blank post clears the key, which is how an operator takes a row
+     * back to the label they typed.
+     */
+    public function updateNavKey(Request $request): Response
+    {
+        $id = $request->routeParam('id');
+        $labelKey = trim($request->bodyString('label_key'));
+
+        if (null !== $id) {
+            CardboardServices::menu()->updateLabelKey($id, $labelKey);
+            CacheInvalidator::flush();
+            \Modules\Audit\Interfaces\HTTP\AuditServices::log(
+                'settings.nav.key',
+                'settings',
+                'Updated the translation key of nav item ' . $id,
+                $request->getClientIp(),
+            );
         }
 
         return Response::redirect($this->url('mark.settings'));
@@ -1161,7 +1690,7 @@ final class SettingsAction
 
             if (!in_array($parentId, $storedIds, true)) {
                 return Response::html($this->settingsPage(isset($byId[$parentId])
-                    ? ['That parent is a declaration, not a stored row — add a row for it first.']
+                    ? ['That parent is a declaration, not a stored row. Add a row for it first.']
                     : ['The chosen parent no longer exists.']));
             }
 

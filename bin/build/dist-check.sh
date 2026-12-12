@@ -17,11 +17,16 @@
 #      because the bundles are committed and rebuilding them is `make assets`,
 #      a different gate; the migrate, deployment-profile and smoke steps all run;
 #   4. the artifact carries no `vendor/`, its `.build-info` says `VENDOR=absent`,
-#      and the build's own smoke test reached a clean error log;
+#      the build's own smoke test reached a clean error log, and the top level is
+#      the runtime allow-list: `public`, `src`, `config`, `storage`,
+#      `.env.example`, `.build-info` and `LICENSE`, with no `adapters/`,
+#      `deploy/`, `bin/`, `tests/`, root markdown or export marker, and no
+#      module `tests/` directory or `*Test.php` under `src/`;
 #   5. with `--with-modules`, the clone installs the catalogue before the build
 #      and the artifact must carry the same module count, the real slices, and
-#      no second `modules/` catalogue. This is the module-set prod build that
-#      the kernel-only clean clone cannot prove.
+#      no second `modules/` catalogue. The count is read from the artifact's own
+#      `ModuleCatalog`, because the artifact ships no `bin/nativa`. This is the
+#      module-set prod build that the kernel-only clean clone cannot prove.
 #
 # Usage:
 #   bin/build/dist-check.sh                 # kernel-only clean clone
@@ -81,7 +86,7 @@ if [ "$WITH_MODULES" = true ]; then
         fail "modules-install failed in the clean clone (tail of its log above)"
     fi
 
-    expected_modules="$(php "$TREE/bin/cms" module:list | sed -n 's/^Installed (\([0-9]*\)).*/\1/p')"
+    expected_modules="$(php "$TREE/bin/nativa" module:list | sed -n 's/^Installed (\([0-9]*\)).*/\1/p')"
     if [ -z "$expected_modules" ] || [ "$expected_modules" -lt 2 ]; then
         tail -40 "$WORK/modules.log" >&2
         fail "the clone reports no usable installed module set"
@@ -119,12 +124,53 @@ if ! grep -q 'error log is clean' "$LOG"; then
     fail "the smoke test did not report a clean error log"
 fi
 
+step "Checking the artifact's top level (runtime only)"
+for path in public src storage config .env.example LICENSE; do
+    if [ ! -e "$TREE/dist/$path" ]; then
+        fail "the artifact is missing $path"
+    fi
+done
+
+# The complement: build input that a deny-list used to carry by default. The
+# names are asserted rather than left to the build log, because a build that
+# quietly starts shipping `adapters/` again must fail here, not on a server.
+for path in adapters deploy bin tests modules Frontend vendor README.md AGENTS.md CHANGELOG.md SECURITY.md; do
+    if [ -e "$TREE/dist/$path" ]; then
+        fail "the artifact carries $path, which is build input, not runtime"
+    fi
+done
+
+# The same rule one level down. `src/` is copied wholesale and every slice keeps
+# its tests beside its classes, so a top-level check alone passed an artifact
+# that shipped 195 test files. They are build input: they need PHPUnit, they open
+# databases and a server never runs them.
+if [ -n "$(find "$TREE/dist/src" -type d -name tests -print -quit 2>/dev/null)" ]; then
+    fail "the artifact carries a module tests/ directory: tests never run on a server"
+fi
+
+if [ -n "$(find "$TREE/dist" -type f -name '*Test.php' -print -quit 2>/dev/null)" ]; then
+    fail "the artifact carries a *Test.php file: tests never run on a server"
+fi
+
+marker="$(find "$TREE/dist" -maxdepth 1 -type f -name '.*-export.json' -print -quit)"
+if [ -n "$marker" ]; then
+    fail "the artifact carries the export marker ${marker##*/}: provenance belongs to the source tree, not the deployment"
+fi
+
 if [ "$WITH_MODULES" = true ]; then
     if [ -d "$TREE/dist/modules" ]; then
         fail "the artifact carries modules/ — the prod module set must not ship the catalogue"
     fi
 
-    actual_modules="$(php "$TREE/dist/bin/cms" module:list | sed -n 's/^Installed (\([0-9]*\)).*/\1/p')"
+    # The artifact has no console, so the count comes from the artifact's own
+    # catalogue code. `ModuleCatalog` owns what "installed" means (kernel
+    # slices and the `Themes` group are not modules), and the build ships that
+    # class with the kernel; re-deriving the rule in shell would be a second
+    # owner of it.
+    actual_modules="$(php -r '
+        require $argv[1] . "/src/init.php";
+        echo count(\Modules\Tooling\ModuleCatalog::fromAppPaths()->installed());
+    ' "$TREE/dist")" || fail "the artifact's ModuleCatalog could not count the installed slices"
     if [ "$actual_modules" != "$expected_modules" ]; then
         fail "the artifact carries $actual_modules installed modules, the clone installed $expected_modules"
     fi

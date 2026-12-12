@@ -74,6 +74,18 @@ final class MarkdownBlockParagraphTest extends TestCase
     }
 
     #[Test]
+    public function emphasisOpenedOnOneLineClosesOnTheNext(): void
+    {
+        $html = (new MarkdownRenderer())->render("Obal je *„čo by bolo\nbez neho ťažšie?“*, a nič viac.\n");
+
+        $this->assertStringContainsString(
+            '<p>Obal je <em>„čo by bolo bez neho ťažšie?“</em>, a nič viac.</p>',
+            $html,
+            'A wrap joins before the markup is read, so emphasis survives the line break.',
+        );
+    }
+
+    #[Test]
     public function aLineOpeningWithAGlyphIsStillAQuote(): void
     {
         $html = (new MarkdownRenderer())->render('> quoted line' . "\n");

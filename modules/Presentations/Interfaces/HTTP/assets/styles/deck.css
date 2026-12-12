@@ -1,0 +1,833 @@
+/* The deck's sheet: its layout, its palette, its print. Scoped to .pr- and
+   body.pr-body only, so it neither depends on nor disturbs a theme. */
+
+:root {
+    --pr-bg: #08090c;
+    --pr-panel: #101218;
+    --pr-ink: #f4f1ea;
+    --pr-ink-dark: #101218;
+    --pr-muted: #a8a29e;
+    --pr-accent: #f93904;
+    --pr-line: rgba(244, 241, 234, 0.16);
+    --pr-serif: Georgia, "Times New Roman", serif;
+    --pr-sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html.pr-deck-ready,
+html.pr-deck-ready body.pr-body {
+    overflow: hidden;
+}
+
+body.pr-body {
+    margin: 0;
+    min-height: 100svh;
+    background: var(--pr-bg);
+    color: var(--pr-ink);
+    font-family: var(--pr-sans);
+    line-height: 1.35;
+    -webkit-text-size-adjust: 100%;
+    overflow-x: hidden;
+}
+
+.pr-body a {
+    color: inherit;
+    text-decoration-color: var(--pr-accent);
+    text-underline-offset: 0.2em;
+}
+
+.pr-body :focus-visible {
+    outline: 2px solid var(--pr-accent);
+    outline-offset: 4px;
+}
+
+.pr-deck {
+    display: grid;
+    min-height: 100svh;
+}
+
+.pr-slide {
+    position: relative;
+    display: grid;
+    align-content: center;
+    min-height: 100svh;
+    padding: clamp(1.75rem, 7vw, 7.5rem);
+    isolation: isolate;
+    overflow: hidden;
+}
+
+.pr-slide + .pr-slide {
+    border-top: 1px solid var(--pr-line);
+}
+
+.pr-deck[data-deck-ready] {
+    position: relative;
+    height: 100svh;
+    overflow: hidden;
+}
+
+.pr-deck[data-deck-ready] .pr-slide {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    min-height: 0;
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transition:
+        opacity 0.34s ease,
+        transform 0.34s ease,
+        visibility 0s linear 0.34s;
+}
+
+.pr-deck[data-deck-ready] .pr-slide--active {
+    position: relative;
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+    z-index: 1;
+    transition:
+        opacity 0.34s ease,
+        transform 0.34s ease,
+        visibility 0s;
+}
+
+.pr-deck[data-transition="none"][data-deck-ready] .pr-slide {
+    transition: none;
+}
+
+.pr-deck[data-transition="rise"][data-deck-ready] .pr-slide {
+    transform: translateY(2.2rem);
+}
+
+.pr-deck[data-transition="rise"][data-deck-ready] .pr-slide--active {
+    transform: none;
+}
+
+.pr-deck[data-transition="fade"] .pr-slide--active .pr-slide__inner > :not(.pr-slide__number),
+.pr-deck[data-transition="rise"] .pr-slide--active .pr-slide__inner > :not(.pr-slide__number) {
+    animation: pr-enter 0.55s ease both;
+}
+
+.pr-deck[data-transition="fade"] .pr-slide--active .pr-slide__inner > :nth-child(2),
+.pr-deck[data-transition="rise"] .pr-slide--active .pr-slide__inner > :nth-child(2) {
+    animation-delay: 90ms;
+}
+
+.pr-deck[data-transition="fade"] .pr-slide--active .pr-slide__inner > :nth-child(3),
+.pr-deck[data-transition="rise"] .pr-slide--active .pr-slide__inner > :nth-child(3) {
+    animation-delay: 180ms;
+}
+
+.pr-slide__media {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.pr-slide__scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background:
+        linear-gradient(105deg, rgba(8, 9, 12, 0.92) 0%, rgba(8, 9, 12, 0.55) 52%, rgba(8, 9, 12, 0.2) 100%),
+        linear-gradient(to top, rgba(8, 9, 12, 0.7), transparent 45%);
+}
+
+.pr-slide[data-tone="light"] {
+    background: #f3efe6;
+    color: #101010;
+}
+
+.pr-slide[data-tone="light"] .pr-slide__scrim {
+    background:
+        linear-gradient(105deg, rgba(243, 239, 230, 0.95) 0%, rgba(243, 239, 230, 0.6) 55%, rgba(243, 239, 230, 0.2) 100%);
+}
+
+.pr-slide[data-tone="accent"] {
+    background: var(--pr-accent);
+    color: #0a0a0a;
+}
+
+.pr-slide[data-tone="accent"] .pr-slide__scrim {
+    display: none;
+}
+
+.pr-slide__inner {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 68rem;
+}
+
+/* The split stage: the eyebrow and the title keep the first column and the
+   body takes the second, centred against the title. Without the class the
+   sheet keeps its one column flow, which is the operator's stack. */
+.pr-slide--split .pr-slide__inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+        "eyebrow body"
+        "title body";
+    column-gap: clamp(2rem, 6vw, 6rem);
+    align-items: center;
+}
+
+.pr-slide--split .pr-slide__eyebrow {
+    grid-area: eyebrow;
+}
+
+.pr-slide--split .pr-slide__title {
+    grid-area: title;
+}
+
+.pr-slide--split .pr-slide__body {
+    grid-area: body;
+    margin-top: 0;
+    align-self: center;
+    padding-bottom: clamp(2.4rem, 4vw, 3.6rem);
+}
+
+/* The grid: one cell per section, placed by the row and the column the
+   renderer writes as classes. The track counts are explicit so a sparse grid
+   keeps its shape, and the rows are `minmax(0, 1fr)` so a full 4x4 cannot grow
+   the slide, which clips whatever does not fit. */
+.pr-slide__grid {
+    display: grid;
+    gap: clamp(1rem, 2.4vw, 2.4rem);
+    align-content: center;
+}
+
+.pr-grid--2x1 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pr-grid--1x2 {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.pr-grid--2x2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.pr-grid--3x3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+}
+
+.pr-grid--4x4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+}
+
+.pr-cell-r1 { grid-row: 1; }
+.pr-cell-r2 { grid-row: 2; }
+.pr-cell-r3 { grid-row: 3; }
+.pr-cell-r4 { grid-row: 4; }
+.pr-cell-c1 { grid-column: 1; }
+.pr-cell-c2 { grid-column: 2; }
+.pr-cell-c3 { grid-column: 3; }
+.pr-cell-c4 { grid-column: 4; }
+
+/* A span extends the cell's end line, so the start placed above stays. The
+   narrow and print blocks reset both lines with `grid-row: auto` and
+   `grid-column: auto`, which clears a span with the same shorthand. */
+.pr-span-r2 { grid-row-end: span 2; }
+.pr-span-r3 { grid-row-end: span 3; }
+.pr-span-r4 { grid-row-end: span 4; }
+.pr-span-c2 { grid-column-end: span 2; }
+.pr-span-c3 { grid-column-end: span 3; }
+.pr-span-c4 { grid-column-end: span 4; }
+
+.pr-slide__section {
+    min-width: 0;
+}
+
+/* A cell may carry a colour or a picture. Both pad the words into a block, and
+   the ink follows the surface rather than the slide's tone, because a pastel
+   cell on a dark slide still needs dark words. A picture sits behind a scrim
+   so the text keeps its contrast whatever the upload was. */
+.pr-slide__section--tinted,
+.pr-slide__section--image {
+    padding: clamp(0.75rem, 1.6vw, 1.5rem);
+    border-radius: 0.75rem;
+}
+
+.pr-slide__section--image {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+}
+
+.pr-slide__section--image::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+}
+
+.pr-slide__section--image.pr-section--ink-light::before {
+    background: linear-gradient(105deg, rgba(8, 9, 12, 0.82) 0%, rgba(8, 9, 12, 0.45) 60%, rgba(8, 9, 12, 0.25) 100%);
+}
+
+.pr-slide__section--image.pr-section--ink-dark::before {
+    background: linear-gradient(105deg, rgba(243, 239, 230, 0.9) 0%, rgba(243, 239, 230, 0.55) 60%, rgba(243, 239, 230, 0.3) 100%);
+}
+
+.pr-section--ink-dark {
+    color: var(--pr-ink-dark);
+}
+
+.pr-section--ink-light {
+    color: var(--pr-ink);
+}
+
+.pr-slide__section-heading {
+    margin: 0;
+    font-size: clamp(1.1rem, 1.8vw, 1.6rem);
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.pr-slide__section-body,
+.pr-slide__section-quote {
+    margin: 0;
+    font-size: clamp(0.95rem, 1.4vw, 1.15rem);
+    line-height: 1.55;
+}
+
+.pr-slide__section-body > :first-child,
+.pr-slide__section-quote > :first-child {
+    margin-top: 0;
+}
+
+.pr-slide__section-body > :last-child,
+.pr-slide__section-quote > :last-child {
+    margin-bottom: 0;
+}
+
+.pr-slide__section-quote {
+    padding-left: clamp(0.9rem, 1.6vw, 1.4rem);
+    border-left: 2px solid var(--pr-accent);
+}
+
+.pr-section__media {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 100%;
+    object-fit: cover;
+}
+
+.pr-slide__grid .pr-slide__eyebrow {
+    margin-bottom: clamp(0.6rem, 1.2vw, 1rem);
+}
+
+.pr-slide__grid .pr-slide__title {
+    margin-bottom: clamp(0.6rem, 1.2vw, 1rem);
+}
+
+.pr-slide__grid .pr-slide__body {
+    margin-top: clamp(0.6rem, 1.2vw, 1rem);
+    padding-bottom: 0;
+}
+
+.pr-slide__eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    margin: 0 0 clamp(1rem, 2.4vw, 1.6rem);
+    font-size: clamp(0.7rem, 0.9vw, 0.82rem);
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--pr-muted);
+}
+
+.pr-slide__eyebrow::before {
+    content: "";
+    display: inline-block;
+    width: 2.4rem;
+    height: 1px;
+    background: var(--pr-accent);
+}
+
+.pr-slide[data-tone="accent"] .pr-slide__eyebrow {
+    color: rgba(10, 10, 10, 0.7);
+}
+
+.pr-slide[data-tone="accent"] .pr-slide__eyebrow::before {
+    background: #0a0a0a;
+}
+
+.pr-slide__title {
+    margin: 0;
+    max-width: 18ch;
+    font-family: var(--pr-serif);
+    font-size: clamp(2.6rem, 7.4vw, 7rem);
+    font-weight: 600;
+    line-height: 0.98;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+    color: var(--pr-ink);
+}
+
+.pr-slide[data-tone="light"] .pr-slide__title {
+    color: #101010;
+}
+
+.pr-slide[data-tone="accent"] .pr-slide__title {
+    color: #0a0a0a;
+}
+
+.pr-slide__body {
+    margin-top: clamp(1.2rem, 2.6vw, 2.2rem);
+    max-width: 54ch;
+    font-size: clamp(1.02rem, 1.5vw, 1.35rem);
+    color: var(--pr-ink);
+}
+
+.pr-slide[data-tone="light"] .pr-slide__body {
+    color: #26221c;
+}
+
+.pr-slide[data-tone="accent"] .pr-slide__body {
+    color: #0a0a0a;
+}
+
+.pr-slide__body > :first-child {
+    margin-top: 0;
+}
+
+.pr-slide__body > :last-child {
+    margin-bottom: 0;
+}
+
+.pr-slide__body p,
+.pr-slide__body ul,
+.pr-slide__body ol,
+.pr-slide__body blockquote,
+.pr-slide__body pre {
+    margin: 0 0 0.8em;
+}
+
+.pr-slide__body ul,
+.pr-slide__body ol {
+    padding-left: 1.3em;
+}
+
+.pr-slide__body ul {
+    list-style: none;
+    padding-left: 0;
+}
+
+.pr-slide__body ul li {
+    position: relative;
+    padding-left: 1.6em;
+}
+
+.pr-slide__body ul li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.62em;
+    width: 0.7em;
+    height: 1px;
+    background: var(--pr-accent);
+}
+
+.pr-slide__body blockquote {
+    padding-left: 1.1em;
+    border-left: 2px solid var(--pr-accent);
+    font-family: var(--pr-serif);
+    font-size: 1.15em;
+    font-style: italic;
+}
+
+.pr-slide__body code {
+    padding: 0.1em 0.35em;
+    background: rgba(148, 163, 184, 0.18);
+    border-radius: 0.25em;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.9em;
+}
+
+.pr-slide__body pre {
+    padding: 1em;
+    overflow-x: auto;
+    background: rgba(8, 9, 12, 0.55);
+    border: 1px solid var(--pr-line);
+    border-radius: 0.4rem;
+}
+
+.pr-slide[data-tone="light"] .pr-slide__body pre,
+.pr-slide[data-tone="accent"] .pr-slide__body pre {
+    background: rgba(255, 255, 255, 0.45);
+}
+
+.pr-slide__body pre code {
+    padding: 0;
+    background: none;
+}
+
+.pr-slide__number {
+    position: absolute;
+    right: clamp(1.75rem, 7vw, 7.5rem);
+    bottom: clamp(4.5rem, 8vw, 6rem);
+    margin: 0;
+    font-size: 0.78rem;
+    letter-spacing: 0.16em;
+    font-variant-numeric: tabular-nums;
+    color: var(--pr-muted);
+}
+
+.pr-slide[data-tone="accent"] .pr-slide__number {
+    color: rgba(10, 10, 10, 0.65);
+}
+
+.pr-slide--empty .pr-slide__title {
+    max-width: 24ch;
+}
+
+.pr-controls {
+    position: fixed;
+    left: 50%;
+    bottom: clamp(0.9rem, 2.4vw, 1.8rem);
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 0.15rem;
+    max-width: calc(100vw - 1.5rem);
+    padding: 0.35rem 0.45rem;
+    transform: translateX(-50%);
+    border: 1px solid var(--pr-line);
+    border-radius: 999px;
+    background: rgba(10, 12, 17, 0.72);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    color: var(--pr-ink);
+}
+
+.pr-controls[hidden] {
+    display: none;
+}
+
+.pr-controls__button {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: background 0.18s ease;
+}
+
+.pr-controls__button:hover,
+.pr-controls__button[aria-pressed="true"] {
+    background: rgba(244, 241, 234, 0.12);
+}
+
+.pr-controls__count {
+    min-width: 4.6ch;
+    padding: 0 0.35rem;
+    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    color: var(--pr-muted);
+}
+
+.pr-controls__progress {
+    width: clamp(3.5rem, 11vw, 9rem);
+    height: 2px;
+    margin: 0 0.4rem;
+    border: 0;
+    border-radius: 999px;
+    appearance: none;
+    -webkit-appearance: none;
+    background: var(--pr-line);
+    color: var(--pr-accent);
+}
+
+.pr-controls__progress::-webkit-progress-bar {
+    border-radius: 999px;
+    background: var(--pr-line);
+}
+
+.pr-controls__progress::-webkit-progress-value {
+    border-radius: 999px;
+    background: var(--pr-accent);
+}
+
+.pr-controls__progress::-moz-progress-bar {
+    border-radius: 999px;
+    background: var(--pr-accent);
+}
+
+.pr-notes {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    width: min(26rem, 92vw);
+    padding: 1.4rem 1.4rem 5rem;
+    overflow-y: auto;
+    border-left: 1px solid var(--pr-line);
+    background: var(--pr-panel);
+    color: var(--pr-ink);
+    box-shadow: -20px 0 60px rgba(0, 0, 0, 0.5);
+}
+
+.pr-notes[hidden],
+.pr-notes__note[hidden],
+.pr-help[hidden] {
+    display: none;
+}
+
+.pr-notes__title {
+    margin: 0 0 1rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--pr-muted);
+}
+
+.pr-notes__note {
+    font-size: 0.95rem;
+    line-height: 1.5;
+}
+
+.pr-notes__note p {
+    margin: 0 0 0.7em;
+}
+
+.pr-help {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: grid;
+    place-items: center;
+    padding: 1.5rem;
+    background: rgba(4, 5, 8, 0.86);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+}
+
+.pr-help__title {
+    margin: 0 0 1rem;
+    font-family: var(--pr-serif);
+    font-size: 1.6rem;
+}
+
+.pr-help__keys {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.95rem;
+    line-height: 1.7;
+    color: var(--pr-muted);
+}
+
+.pr-help__close {
+    position: absolute;
+    top: 1.2rem;
+    right: 1.2rem;
+    width: 2.6rem;
+    height: 2.6rem;
+    border: 1px solid var(--pr-line);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--pr-ink);
+    font-size: 1.2rem;
+    cursor: pointer;
+}
+
+.pr-body ::selection {
+    background: var(--pr-accent);
+    color: #0a0a0a;
+}
+
+@media (max-width: 900px) {
+    .pr-slide--split .pr-slide__inner {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+            "eyebrow"
+            "title"
+            "body";
+    }
+
+    .pr-slide--split .pr-slide__body {
+        margin-top: clamp(1.2rem, 2.6vw, 2.2rem);
+        padding-bottom: 0;
+    }
+
+    /* A narrow page stacks the grid, and the cells follow reading order
+       because the renderer emits them row major. */
+    .pr-slide__grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pr-slide__grid > * {
+        grid-row: auto;
+        grid-column: auto;
+    }
+}
+
+@media (max-width: 640px) {
+    .pr-slide__title {
+        max-width: 14ch;
+    }
+
+    .pr-slide__number {
+        display: none;
+    }
+
+    .pr-controls__count {
+        display: none;
+    }
+
+    .pr-controls__progress {
+        width: 4rem;
+    }
+}
+
+@media print {
+    html.pr-deck-ready,
+    html.pr-deck-ready body.pr-body {
+        overflow: visible;
+    }
+
+    body.pr-body {
+        background: #fff;
+        color: #000;
+    }
+
+    .pr-controls,
+    .pr-notes,
+    .pr-help,
+    .pr-slide__number {
+        display: none !important;
+    }
+
+    .pr-deck {
+        display: block !important;
+        min-height: 0 !important;
+    }
+
+    .pr-deck[data-deck-ready] {
+        height: auto;
+    }
+
+    .pr-deck[data-deck-ready] .pr-slide,
+    .pr-deck[data-deck-ready] .pr-slide--active {
+        position: static;
+        inset: auto;
+        display: block !important;
+        min-height: 0 !important;
+        visibility: visible;
+        opacity: 1;
+        transform: none;
+        pointer-events: auto;
+        transition: none;
+        animation: none;
+    }
+
+    .pr-slide {
+        display: block !important;
+        min-height: 0;
+        padding: 2.5rem;
+        break-after: page;
+        page-break-after: always;
+    }
+
+    .pr-slide:last-child {
+        break-after: auto;
+        page-break-after: auto;
+    }
+
+    .pr-slide__media {
+        position: static;
+        width: 100%;
+        height: auto;
+        max-height: 45vh;
+        object-fit: contain;
+    }
+
+    .pr-slide__scrim {
+        display: none;
+    }
+
+    .pr-slide video.pr-slide__media {
+        display: none;
+    }
+
+    .pr-slide__title {
+        max-width: none;
+        font-size: 3rem;
+    }
+
+    .pr-slide--split .pr-slide__inner {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+            "eyebrow"
+            "title"
+            "body";
+    }
+
+    .pr-slide--split .pr-slide__body {
+        margin-top: clamp(1.2rem, 2.6vw, 2.2rem);
+        padding-bottom: 0;
+    }
+
+    /* Paper gets the same reading order as a narrow page, and a cell's still
+       is contained rather than cropped. */
+    .pr-slide__grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pr-slide__grid > * {
+        grid-row: auto;
+        grid-column: auto;
+    }
+
+    .pr-section__media {
+        max-height: 45vh;
+        object-fit: contain;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pr-slide,
+    .pr-slide__inner,
+    .pr-slide__inner > *,
+    .pr-controls,
+    .pr-slide__media {
+        transition: none !important;
+        animation: none !important;
+    }
+}
+
+@keyframes pr-enter {
+    from {
+        opacity: 0;
+        transform: translateY(0.8rem);
+    }
+}

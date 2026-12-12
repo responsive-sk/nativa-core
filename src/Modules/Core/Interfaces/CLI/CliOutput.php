@@ -9,7 +9,7 @@ namespace Modules\Core\Interfaces\CLI;
  *
  * Symfony Console's `OutputInterface` is structurally compatible (both expose
  * `writeln(string)`), which is why this interface exists: the auto-migration
- * path — the HTTP bootstrap and `bin/cms migrate` — runs in a tree with no
+ * path — the HTTP bootstrap and `bin/nativa migrate` — runs in a tree with no
  * `vendor/`, so it cannot hand a migrator a Console output. The contract is
  * `CliOutput` and ONLY `CliOutput`, so a kernel interface never names a
  * `require-dev` class in a type position; `MigratorInterface::run()` carried

@@ -96,7 +96,8 @@ final class Router implements RouterInterface
     {
         // Literal (placeholder-free) paths win over parameterized patterns:
         // /blog/feed.atom must match the feed route, not /blog/{slug}. Two
-        // passes over the routes — first static paths, then patterns.
+        // passes over the routes — first static paths, then patterns — and
+        // inside the second pass the pattern with more literal segments wins.
         $match = $this->matchPass($request, true)
             ?? $this->matchPass($request, false);
 
@@ -134,6 +135,13 @@ final class Router implements RouterInterface
     /**
      * Match a request against one class of routes (static or parameterized).
      *
+     * In the pattern pass the more specific pattern wins: a literal segment
+     * beats a placeholder one. `/mark/presentations/{id}/slides/create` and
+     * `/mark/presentations/{id}/slides/{slideId}` both match
+     * `/mark/presentations/1/slides/create`, and only the first is the route the
+     * panel serves. The scan order is the filesystem's, so "first registered"
+     * is not an answer; equal specificity keeps the first one.
+     *
      * @return array{route: Route, action: class-string, params: array<string, string>, methodNotAllowed?: bool, redirect?: string}|null
      */
     private function matchPass(Request $request, bool $staticOnly): ?array
@@ -141,6 +149,8 @@ final class Router implements RouterInterface
         $path = $request->getPathInfo();
         $method = $request->getMethod();
 
+        $best = null;
+        $bestScore = 0;
         $pathMatch = null;
         $methodMismatch = false;
 
@@ -156,16 +166,27 @@ final class Router implements RouterInterface
             }
 
             if (in_array($method, explode('|', $entry['route']->method), true)) {
-                return [
-                    'route'   => $entry['route'],
-                    'action'  => $entry['action'],
-                    'params'  => $params,
-                ];
+                $score = $this->literalSegments($entry['route']->path);
+
+                if (null === $best || $score > $bestScore) {
+                    $best = [
+                        'route'   => $entry['route'],
+                        'action'  => $entry['action'],
+                        'params'  => $params,
+                    ];
+                    $bestScore = $score;
+                }
+
+                continue;
             }
 
             // Path matched but method didn't — remember for 405
             $pathMatch ??= $entry;
             $methodMismatch = true;
+        }
+
+        if (null !== $best) {
+            return $best;
         }
 
         if ($methodMismatch && null !== $pathMatch) {
@@ -341,6 +362,24 @@ final class Router implements RouterInterface
         $classPath = str_replace(['/', '.php'], ['\\', ''], $relative);
 
         return 'Modules\\' . $classPath;
+    }
+
+    /**
+     * How many segments of a pattern are literal rather than a placeholder.
+     * A higher count is the more specific pattern, so `.../slides/create` (four)
+     * beats `.../slides/{slideId}` (three) whatever order the scan found them in.
+     */
+    private function literalSegments(string $pattern): int
+    {
+        $literal = 0;
+
+        foreach (explode('/', $pattern) as $segment) {
+            if ('' !== $segment && !str_contains($segment, '{')) {
+                $literal++;
+            }
+        }
+
+        return $literal;
     }
 
     /**

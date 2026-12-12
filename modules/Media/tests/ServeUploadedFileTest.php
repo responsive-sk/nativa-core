@@ -71,7 +71,45 @@ final class ServeUploadedFileTest extends TestCase
         $this->assertSame(200, $response->getStatusCode());
         $this->assertSame('image/png', $response->getHeader('Content-Type'));
         $this->assertSame('public, max-age=31536000, immutable', $response->getHeader('Cache-Control'));
+        $this->assertSame('bytes', $response->getHeader('Accept-Ranges'));
         $this->assertSame($bytes, $response->getContent());
+    }
+
+    #[Test]
+    public function aRangeAnswersAByteSlice(): void
+    {
+        $relative = 'tests/range-' . bin2hex(random_bytes(8)) . '.txt';
+        $full = AppPaths::instance()->storage('uploads/' . $relative);
+        AppPaths::instance()->ensureDir(dirname($full));
+        file_put_contents($full, '01234567');
+        $this->created[] = $full;
+
+        $action = new ServeUploadedFileAction();
+
+        $slice = Request::create('GET', '/storage/uploads/' . $relative, headers: ['range' => 'bytes=0-3']);
+        $slice->setRouteParams(['path' => $relative]);
+        $response = $action->handle($slice);
+
+        $this->assertSame(206, $response->getStatusCode());
+        $this->assertSame('bytes', $response->getHeader('Accept-Ranges'));
+        $this->assertSame('bytes 0-3/8', $response->getHeader('Content-Range'));
+        $this->assertSame('4', $response->getHeader('Content-Length'));
+        $this->assertSame('0123', $response->getContent());
+
+        $beyond = Request::create('GET', '/storage/uploads/' . $relative, headers: ['range' => 'bytes=8-']);
+        $beyond->setRouteParams(['path' => $relative]);
+        $unsatisfiable = $action->handle($beyond);
+
+        $this->assertSame(416, $unsatisfiable->getStatusCode());
+        $this->assertSame('bytes */8', $unsatisfiable->getHeader('Content-Range'));
+
+        $malformed = Request::create('GET', '/storage/uploads/' . $relative, headers: ['range' => 'bytes=abc']);
+        $malformed->setRouteParams(['path' => $relative]);
+        $whole = $action->handle($malformed);
+
+        $this->assertSame(200, $whole->getStatusCode());
+        $this->assertSame('bytes', $whole->getHeader('Accept-Ranges'));
+        $this->assertSame('01234567', $whole->getContent());
     }
 
     #[Test]

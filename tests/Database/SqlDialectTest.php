@@ -52,6 +52,9 @@ final class SqlDialectTest extends TestCase
             $pgsql->autoIncrementColumn('id'),
         );
         self::assertSame('id BIGINT AUTO_INCREMENT PRIMARY KEY', $mariadb->autoIncrementColumn('id'));
+        self::assertSame('INTEGER', $sqlite->foreignKeyType());
+        self::assertSame('BIGINT', $pgsql->foreignKeyType());
+        self::assertSame('BIGINT', $mariadb->foreignKeyType());
         self::assertSame("datetime('now')", $sqlite->currentTimestamp());
         self::assertSame('now()', $pgsql->currentTimestamp());
         self::assertSame('CURRENT_TIMESTAMP', $mariadb->currentTimestamp());

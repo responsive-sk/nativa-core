@@ -13,11 +13,12 @@ use Modules\Core\Infrastructure\Http\Request;
 use Modules\Core\Infrastructure\Http\Response;
 use Modules\Core\Interfaces\HTTP\Attributes\Route;
 use Modules\ContentLocale\Interfaces\HTTP\ContentLocaleServices;
-use Themes\FrontendLayout;
-use Themes\PageSurface;
-use Shell\PageContext;
-use Themes\ThemeKernel;
-use Themes\ThemeResolver;
+use Modules\Core\Interfaces\HTTP\ErrorPageRenderer;
+use Modules\Core\Interfaces\HTTP\FrontendLayout;
+use Modules\Core\Domain\PageSurface;
+use Modules\Core\Interfaces\HTTP\PageContext;
+use Modules\Core\Interfaces\HTTP\ThemeKernel;
+use Modules\Core\Interfaces\HTTP\ThemeResolver;
 use Modules\Locales\Interfaces\HTTP\LocalesServices;
 
 /**
@@ -42,14 +43,14 @@ final class AuthorProfileAction
         // Author slugs are lowercase-alphanumeric with dashes, same grammar
         // as tag/category slugs — anything else is not a resolvable author.
         if (1 !== preg_match('/^[a-z0-9-]+$/', $slug)) {
-            return $this->notFound();
+            return $this->notFound($request->getPathInfo());
         }
 
         $resolver = BlogServices::authorResolver();
         $profile = $resolver->profileBySlug($slug);
 
         if (null === $profile) {
-            return $this->notFound();
+            return $this->notFound($request->getPathInfo());
         }
 
         // The article grid follows the blog content locale (sk_SK by default,
@@ -166,16 +167,18 @@ final class AuthorProfileAction
         return '' === $date ? '' : 'Member since ' . $date;
     }
 
-    private function notFound(): Response
+    /**
+     * Theme-aware, like every other 404 in the app: the renderer resolves the
+     * theme from the path and asks it for its own error block, so an unknown
+     * author is not answered in the kernel starter's `st-` vocabulary.
+     */
+    private function notFound(string $currentPath): Response
     {
-        $content = '<section class="st-hero">'
-            . '<h1 class="st-hero__title">Author not found</h1>'
-            . '<p class="st-hero__subtitle">The author you are looking for does not exist.</p>'
-            . '</section>';
-
-        return Response::html(
-            FrontendLayout::render('Not Found — ' . BlogServices::brandSuffix(), $content, currentPath: '/authors/'),
+        return ErrorPageRenderer::response(
             404,
+            'Not Found',
+            'The author you are looking for does not exist.',
+            $currentPath,
         );
     }
 }

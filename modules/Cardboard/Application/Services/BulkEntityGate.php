@@ -98,7 +98,7 @@ final class BulkEntityGate
         $safe = htmlspecialchars($entity, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
         return Response::html(sprintf(
-            'Forbidden — bulk operation on "%s" is not permitted: %s.',
+            'Forbidden. Bulk operation on "%s" is not permitted: %s.',
             $safe,
             $because,
         ), 403);

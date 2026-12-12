@@ -6,7 +6,7 @@ namespace Modules\Cardboard\Interfaces\HTTP\Actions;
 
 use Modules\Cardboard\Application\Services\ModuleTreeState;
 use Modules\Cardboard\Interfaces\HTTP\CardboardLayout;
-use View\ViewRenderer;
+use Modules\Core\Application\Services\View\ViewRenderer;
 use Modules\Core\Infrastructure\Http\Request;
 use Modules\Core\Infrastructure\Http\Response;
 use Modules\Core\Interfaces\HTTP\ResolvesRouteUrls;
@@ -212,7 +212,7 @@ final class ModulesAction
         }
 
         if (in_array($name, ModuleCatalog::fromAppPaths()->catalogued(), true)) {
-            return $this->back($request, error: $name . ': already in the local catalogue — use Install.');
+            return $this->back($request, error: $name . ': already in the local catalogue, use Install.');
         }
 
         $registry = ModuleRegistry::fromEnv();
@@ -421,8 +421,13 @@ final class ModulesAction
     }
 
     /**
-     * Remove and re-add, closing drift at the cost of operator edits inside the
-     * slice. The installer's overwrite refusal is the reason this is one step.
+     * Replace the slice from its catalogue entry in one operation.
+     *
+     * This used to be `remove($name, true)` followed by `add($name)`; a failure
+     * between the two calls left a running site without a module it was
+     * serving. The installer's reinstall keeps the previous slice until the
+     * staged copy is in place and restores it when the swap fails, so the route
+     * is one call and one visible state.
      */
     public function reinstall(Request $request): Response
     {
@@ -433,15 +438,7 @@ final class ModulesAction
         }
 
         try {
-            $catalog = ModuleCatalog::fromAppPaths();
-
-            if ($catalog->isInstalled($name)) {
-                // The refusal the installer issues is the point, not an obstacle:
-                // a slice exists, and overwriting it would drop operator edits.
-                ModuleInstaller::fromAppPaths()->remove($name, true);
-            }
-
-            $result = ModuleInstaller::fromAppPaths()->add($name);
+            $result = ModuleInstaller::fromAppPaths()->reinstall($name);
         } catch (\Throwable $e) {
             return $this->back($request, error: $name . ': ' . $e->getMessage());
         }
@@ -616,7 +613,7 @@ final class ModulesAction
         };
 
         $drifted = [] === $module['drifted']
-            ? '<span class="m-muted">—</span>'
+            ? '<span class="m-muted">' . CardboardLayout::EMPTY_VALUE . '</span>'
             : '<code>' . CardboardLayout::e(implode('</code>, <code>', $module['drifted'])) . '</code>';
 
         $action = 'not-installed' === $module['state']
@@ -677,7 +674,7 @@ final class ModulesAction
 
             foreach ($state['available'] as $name => $entry) {
                 $requires = [] === $entry['requires']
-                    ? '<span class="m-muted">—</span>'
+                    ? '<span class="m-muted">' . CardboardLayout::EMPTY_VALUE . '</span>'
                     : CardboardLayout::e(implode(', ', $entry['requires']));
                 $version = null === $entry['version']
                     ? ''
@@ -700,8 +697,8 @@ final class ModulesAction
             $rows = '';
 
             foreach ($state['updates'] as $name => $update) {
-                $from = null === $update['current'] ? '—' : 'v' . CardboardLayout::e($update['current']);
-                $to = null === $update['entry']['version'] ? '—' : 'v' . CardboardLayout::e($update['entry']['version']);
+                $from = null === $update['current'] ? CardboardLayout::EMPTY_VALUE : 'v' . CardboardLayout::e($update['current']);
+                $to = null === $update['entry']['version'] ? CardboardLayout::EMPTY_VALUE : 'v' . CardboardLayout::e($update['entry']['version']);
 
                 $rows .= '<tr><td>' . CardboardLayout::e($name) . '</td>'
                     . '<td>' . $from . ' → ' . $to . '</td>'
@@ -728,8 +725,8 @@ final class ModulesAction
             $rows = '';
 
             foreach ($state['rollbacks'] as $name => $rollback) {
-                $current = null === $rollback['current'] ? '—' : 'v' . CardboardLayout::e($rollback['current']);
-                $previous = null === $rollback['version'] ? '—' : 'v' . CardboardLayout::e($rollback['version']);
+                $current = null === $rollback['current'] ? CardboardLayout::EMPTY_VALUE : 'v' . CardboardLayout::e($rollback['current']);
+                $previous = null === $rollback['version'] ? CardboardLayout::EMPTY_VALUE : 'v' . CardboardLayout::e($rollback['version']);
 
                 $rows .= '<tr><td>' . CardboardLayout::e($name) . '</td>'
                     . '<td>' . $current . ' → ' . $previous . '</td>'

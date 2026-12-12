@@ -115,8 +115,22 @@ final readonly class ModuleCatalog
     }
 
     /**
+     * The installed tree's root (`src/Modules`). The lifecycle lock sweeps its
+     * own staging and trash siblings here, so the path has one owner.
+     */
+    public function installedRoot(): string
+    {
+        return $this->modulesDir;
+    }
+
+    /**
      * Catalogue entries: every module, installed or not, wherever it is filed.
      * Group directories are not entries; their children are.
+     *
+     * A directory whose name is not a valid module name is not an entry: the
+     * lifecycle's staging (`.install-*`) and trash (`.trash-*`) siblings live
+     * beside the slices, and listing one as a module would make `module:list`
+     * and the panel report a copy that is still in progress.
      *
      * @return list<string>
      */
@@ -124,12 +138,15 @@ final readonly class ModuleCatalog
     {
         $names = array_values(array_filter(
             $this->childDirs($this->catalogDir),
-            static fn (string $name): bool => !in_array($name, self::catalogueGroups(), true),
+            static fn (string $name): bool => self::isValidName($name)
+                && !in_array($name, self::catalogueGroups(), true),
         ));
 
         foreach (self::catalogueGroups() as $group) {
             foreach ($this->childDirs($this->catalogDir . DIRECTORY_SEPARATOR . $group) as $name) {
-                $names[] = $name;
+                if (self::isValidName($name)) {
+                    $names[] = $name;
+                }
             }
         }
 
@@ -150,13 +167,16 @@ final readonly class ModuleCatalog
     {
         $names = array_values(array_filter(
             $this->childDirs($this->modulesDir),
-            static fn (string $name): bool => !in_array($name, self::KERNEL_MODULES, true)
+            static fn (string $name): bool => self::isValidName($name)
+                && !in_array($name, self::KERNEL_MODULES, true)
                 && !in_array($name, self::catalogueGroups(), true),
         ));
 
         foreach (self::catalogueGroups() as $group) {
             foreach ($this->childDirs($this->modulesDir . DIRECTORY_SEPARATOR . $group) as $name) {
-                $names[] = $name;
+                if (self::isValidName($name)) {
+                    $names[] = $name;
+                }
             }
         }
 
@@ -186,6 +206,54 @@ final readonly class ModuleCatalog
     }
 
     /**
+     * The installed slice as it actually exists, or `null`.
+     *
+     * `installedPath()` answers where the catalogue's shape says the slice
+     * belongs; this answers where it is. The two disagree when a module is
+     * filed into a group after it was installed flat: the catalogue now says
+     * `src/Modules/Themes/<Name>/`, while the tree still holds
+     * `src/Modules/<Name>/`. A command that only looked at the constructive
+     * path would report that module missing, install a second copy beside it,
+     * or refuse to remove the copy that is there.
+     *
+     * The canonical location wins when both exist, because that is the one
+     * `drift()` and the autoloader resolve; the other is a duplicate no
+     * operation creates on purpose.
+     */
+    public function existingInstalledPath(string $name): ?string
+    {
+        return $this->installedCopies($name)[0] ?? null;
+    }
+
+    /**
+     * Every copy of a slice that exists, canonical shape first.
+     *
+     * Both shapes can be present after the catalogue refiled a module into a
+     * group and something copied the module again. The flat copy is not dead
+     * weight: it still answers the `Modules\<Name>` namespace, so a removal
+     * that deleted only the canonical path would leave the module loadable,
+     * and a reinstall would leave the operator with a stale second copy.
+     *
+     * @return list<string>
+     */
+    public function installedCopies(string $name): array
+    {
+        if (in_array($name, self::catalogueGroups(), true)) {
+            return [];
+        }
+
+        $copies = [];
+
+        foreach ([$this->installedPath($name), $this->modulesDir . DIRECTORY_SEPARATOR . $name] as $path) {
+            if (is_dir($path) && !in_array($path, $copies, true)) {
+                $copies[] = $path;
+            }
+        }
+
+        return $copies;
+    }
+
+    /**
      * The namespace an installed module owns — the part `importedBy()` looks
      * for and the autoloader resolves: `Modules\<Name>` or
      * `Modules\<Group>\<Name>`.
@@ -208,11 +276,9 @@ final readonly class ModuleCatalog
     {
         // A group directory exists in src/Modules too (`Themes/` holds four
         // slices), so existence alone would report the GROUP as installed.
-        if (in_array($name, self::catalogueGroups(), true)) {
-            return false;
-        }
-
-        return is_dir($this->installedPath($name));
+        // `existingInstalledPath()` carries that check and also resolves a
+        // slice that predates the catalogue's current shape.
+        return null !== $this->existingInstalledPath($name);
     }
 
     /**
@@ -255,9 +321,9 @@ final readonly class ModuleCatalog
             throw new \RuntimeException(sprintf("'%s' is a module GROUP, not an installed module.", $name));
         }
 
-        $dir = $this->installedPath($name);
+        $dir = $this->existingInstalledPath($name);
 
-        if (!is_dir($dir)) {
+        if (null === $dir) {
             throw new \RuntimeException(sprintf("Module '%s' is not installed.", $name));
         }
 
@@ -288,10 +354,16 @@ final readonly class ModuleCatalog
 
         $cataloguePath = $this->cataloguePath($name);
         $catalogued = null !== $cataloguePath;
-        $installed = $this->isInstalled($name);
+        $installedPath = $this->existingInstalledPath($name);
+        $installed = null !== $installedPath;
+
+        // A slice in the other shape holds the same files but answers a
+        // different namespace, so the content comparison alone would call it
+        // identical while the autoloader cannot find its classes.
+        $shapeDrifted = $installed && $installedPath !== $this->installedPath($name);
 
         $catalog = null !== $cataloguePath ? $this->relativeFiles($cataloguePath) : [];
-        $slice = $installed ? $this->relativeFiles($this->installedPath($name)) : [];
+        $slice = null !== $installedPath ? $this->relativeFiles($installedPath) : [];
 
         $onlyInCatalog = array_keys(array_diff_key($catalog, $slice));
         $onlyInInstalled = array_keys(array_diff_key($slice, $catalog));
@@ -311,7 +383,7 @@ final readonly class ModuleCatalog
             $status = 'not-catalogued';
         } elseif (!$installed) {
             $status = 'not-installed';
-        } elseif ([] === $onlyInCatalog && [] === $onlyInInstalled && [] === $changed) {
+        } elseif ([] === $onlyInCatalog && [] === $onlyInInstalled && [] === $changed && !$shapeDrifted) {
             $status = 'identical';
         } else {
             $status = 'drifted';
@@ -377,7 +449,12 @@ final readonly class ModuleCatalog
                 continue;
             }
 
-            $dir = $this->installedPath($installed);
+            $dir = $this->existingInstalledPath($installed);
+
+            if (null === $dir) {
+                continue;
+            }
+
             foreach ($this->phpFiles($dir) as $file) {
                 $content = file_get_contents($file);
 

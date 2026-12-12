@@ -47,16 +47,20 @@ final class KernelCoupling
      * directories this scanner walks for imports that reach OUT of it.
      *
      * `Tooling` belongs here in both of its roles: it is committed kernel code
-     * (bin/cms ships it and the slice carries it), so `Modules\Core` →
+     * (bin/nativa ships it and the slice carries it), so `Modules\Core` →
      * `Modules\Tooling` is the kernel talking to itself rather than a
      * feature-module edge; and without it in this list `kernelFiles()` would
      * never walk `src/Modules/Tooling` — leaving the one kernel directory added
      * after this scanner was written unguarded against a `Modules\Blog` import
      * nobody had to think twice about.
      *
+     * `KernelTheme` is the fourth slice and was the same gap: it is committed
+     * kernel code, so walking it turns its one feature-module edge into a
+     * classified row instead of a sentence in a document.
+     *
      * @var list<string>
      */
-    public const array KERNEL_MODULES = ['Core', 'Database', 'Tooling'];
+    public const array KERNEL_MODULES = ['Core', 'Database', 'Tooling', 'KernelTheme'];
 
     /**
      * Every `Modules\…` import under the kernel, kernel modules included,

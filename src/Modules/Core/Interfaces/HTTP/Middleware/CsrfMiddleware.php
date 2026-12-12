@@ -37,6 +37,12 @@ use Modules\Core\Infrastructure\Http\Response;
  *    `Origin: null` (a sandboxed document) and a malformed value; see
  *    `Request::isSameOrigin()`.
  *
+ * The NATIVELLA desktop runtime posts its native events without a token: it
+ * has no session to mint one from, and its request is marked with a server
+ * variable only the runtime can set (see `Request::isNativellaInternalRequest()`).
+ * That request skips this gate and is decided by its own route; a page cannot
+ * imitate it, because a header arrives as `HTTP_NATIVELLA_INTERNAL`.
+ *
  * Template usage:
  *   <?= CsrfMiddleware::field() ?>
  * or the raw token via CsrfMiddleware::token().
@@ -53,8 +59,12 @@ final class CsrfMiddleware implements MiddlewareInterface
     public function handle(Request $request, callable $next): Response
     {
         if ($this->isStateChangingRequest($request)) {
+            if ($request->isNativellaInternalRequest()) {
+                return $next($request);
+            }
+
             if (!$this->isValidToken($request)) {
-                return Response::html('CSRF token validation failed', 403);
+                return Response::html($this->tokenRefusal($request), 403);
             }
 
             if ($this->isCrossOrigin($request)) {
@@ -63,6 +73,55 @@ final class CsrfMiddleware implements MiddlewareInterface
         }
 
         return $next($request);
+    }
+
+    /**
+     * The refusal, with the one case a bare sentence cannot explain: a POST whose
+     * body PHP threw away at `post_max_size` arrives with no `$_POST` and no
+     * `$_FILES`, so the token is missing for a reason that has nothing to do with
+     * the session. Measured 2026-12-06 on a 10 MB upload against an 8 MB limit:
+     * the operator was told the token failed, which is true and useless.
+     *
+     * The comparison is on `Content-Length`, the only evidence left once the body
+     * is gone, and only when a limit is finite. Anything else keeps the sentence
+     * every existing probe and integration already reads.
+     */
+    private function tokenRefusal(Request $request): string
+    {
+        $limit = self::postMaxBytes();
+        $length = (int) ($request->header('content-length') ?? '');
+
+        if ($limit > 0 && $length > $limit) {
+            return sprintf(
+                'This request is larger than post_max_size (%d B), so PHP dropped the body'
+                . ' and the CSRF token with it. Send a smaller request or raise the limit.',
+                $limit,
+            );
+        }
+
+        return 'CSRF token validation failed';
+    }
+
+    /**
+     * `post_max_size` in bytes, and `0` when the server sets no limit (`0` or an
+     * empty value), because a limit nobody set cannot refuse anything.
+     */
+    private static function postMaxBytes(): int
+    {
+        $value = trim((string) ini_get('post_max_size'));
+
+        if ('' === $value) {
+            return 0;
+        }
+
+        $number = (int) $value;
+
+        return match (strtolower(substr($value, -1))) {
+            'g' => $number * 1024 ** 3,
+            'm' => $number * 1024 ** 2,
+            'k' => $number * 1024,
+            default => $number,
+        };
     }
 
     /**

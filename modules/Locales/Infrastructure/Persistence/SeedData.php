@@ -4,6 +4,8 @@ declare(strict_types = 1);
 
 namespace Modules\Locales\Infrastructure\Persistence;
 
+use Modules\Core\Domain\PageSurface;
+
 /**
  * SeedData — default translation entries for sk_SK and en_US.
  *
@@ -27,6 +29,7 @@ final class SeedData
             self::markDefaults(),
             self::blogDefaults(),
             self::formsDefaults(),
+            self::eventsDefaults(),
         );
     }
 
@@ -59,8 +62,12 @@ final class SeedData
         return [
             // Navigation
             ['key' => 'nav.home', 'sk_SK' => 'Domov', 'en_US' => 'Home', 'group' => 'nav'],
-            ['key' => 'nav.blog', 'sk_SK' => 'Blog', 'en_US' => 'Blog', 'group' => 'nav'],
+            ['key' => 'nav.blog', 'sk_SK' => 'Články', 'en_US' => 'Articles', 'group' => 'nav'],
+            ['key' => 'nav.nativa-php', 'sk_SK' => 'Nativa PHP', 'en_US' => 'Nativa PHP', 'group' => 'nav'],
+            ['key' => 'nav.contact', 'sk_SK' => 'Kontakt', 'en_US' => 'Contact', 'group' => 'nav'],
             ['key' => 'nav.admin', 'sk_SK' => 'Mark', 'en_US' => 'Mark', 'group' => 'nav'],
+            ['key' => 'nav.search', 'sk_SK' => 'Hľadať', 'en_US' => 'Search', 'group' => 'nav'],
+            ['key' => 'nav.search_articles', 'sk_SK' => 'Hľadať v článkoch', 'en_US' => 'Search articles', 'group' => 'nav'],
 
             // Homepage
             ['key' => 'home.eyebrow', 'sk_SK' => 'Nativa Minimal', 'en_US' => 'Nativa Minimal', 'group' => 'home'],
@@ -68,27 +75,29 @@ final class SeedData
             ['key' => 'home.message', 'sk_SK' => 'Minimálny PHP 8.5 starter kit s modulárnou architektúrou, routovaním založeným na atribútoch a vanilla TypeScript frontendom.', 'en_US' => 'A minimal PHP 8.5 starter kit with modular architecture, attribute-based routing and a vanilla TypeScript frontend.', 'group' => 'home'],
             ['key' => 'home.cta_start', 'sk_SK' => 'Začať', 'en_US' => 'Get Started', 'group' => 'home'],
             ['key' => 'home.hero_title', 'sk_SK' => 'Minimálny PHP 8.5 starter kit', 'en_US' => 'Minimal PHP 8.5 Starter Kit', 'group' => 'home'],
-            ['key' => 'home.hero_subtitle', 'sk_SK' => 'Malý a čitateľný základ: modulárny monolit, per-module SQLite, routovanie na atribútoch a prísna bezpečnosť — postavené od nuly.', 'en_US' => 'A tiny, auditable foundation: modular monolith, per-module SQLite, attribute-based routing and strict security — built from scratch.', 'group' => 'home'],
+            ['key' => 'home.hero_subtitle', 'sk_SK' => 'Malý a čitateľný základ: modulárny monolit, per-module SQLite, routovanie na atribútoch a prísna bezpečnosť, postavené od nuly.', 'en_US' => 'A tiny, auditable foundation: modular monolith, per-module SQLite, attribute-based routing and strict security, built from scratch.', 'group' => 'home'],
             ['key' => 'home.cta_blog', 'sk_SK' => 'Prejsť na blog', 'en_US' => 'Read the blog', 'group' => 'home'],
             ['key' => 'home.cta_admin', 'sk_SK' => 'Otvoriť Mark', 'en_US' => 'Open Mark', 'group' => 'home'],
+            ['key' => 'home.kernel_title', 'sk_SK' => 'Témy sú moduly', 'en_US' => 'Themes are modules', 'group' => PageSurface::HOME],
+            ['key' => 'home.kernel_text', 'sk_SK' => 'Každá téma stojí na jednom jadre a každá téma je zároveň modul. Jadro nesie štyri plátky, ktoré cestujú celé, a odpovedá na HTTP bez jedinej Composer závislosti, kým téma pridáva prezentáciu a nikdy nie vlastnú routu.', 'en_US' => 'Every theme sits on one kernel, and every theme is a module too. The kernel ships four slices that travel whole and answers HTTP with no Composer package installed, while a theme adds presentation and never a route of its own.', 'group' => PageSurface::HOME],
 
             // Homepage — feature sections (blog series: fewer layers + super fast PHP)
             ['key' => 'home.layer1_title', 'sk_SK' => 'Menej vrstiev', 'en_US' => 'Fewer Layers', 'group' => 'home'],
             ['key' => 'home.layer1_card1_title', 'sk_SK' => 'Zero dependencies', 'en_US' => 'Zero dependencies', 'group' => 'home'],
-            ['key' => 'home.layer1_card1_text', 'sk_SK' => 'Žiadny Composer runtime, žiadny framework. Hand-rolled PSR-4 autoloader nabootuje aplikáciu aj bez vendor/ — celý produkčný runtime tvorí 5 PHP extensions.', 'en_US' => 'No Composer runtime, no framework. A hand-rolled PSR-4 autoloader boots the app even without vendor/ — the whole production runtime is 5 PHP extensions.', 'group' => 'home'],
+            ['key' => 'home.layer1_card1_text', 'sk_SK' => 'Žiadny Composer runtime, žiadny framework. Hand-rolled PSR-4 autoloader nabootuje aplikáciu aj bez vendor/. Celý produkčný runtime tvorí 5 PHP extensions.', 'en_US' => 'No Composer runtime, no framework. A hand-rolled PSR-4 autoloader boots the app even without vendor/. The whole production runtime is 5 PHP extensions.', 'group' => 'home'],
             ['key' => 'home.layer1_card2_title', 'sk_SK' => 'Čitateľný povrch', 'en_US' => 'Readable surface', 'group' => 'home'],
-            ['key' => 'home.layer1_card2_text', 'sk_SK' => 'C-pattern: žiadny magic, žiadne service locatory, žiadne generované mapy. Každý riadok vieš prečítať a overiť — žiadna čierna skrinka.', 'en_US' => 'C-pattern: no magic methods, no service locators, no generated maps. Every line is readable and auditable — no black box.', 'group' => 'home'],
+            ['key' => 'home.layer1_card2_text', 'sk_SK' => 'C-pattern: žiadny magic, žiadne service locatory, žiadne generované mapy. Každý riadok vieš prečítať a overiť. Žiadna čierna skrinka.', 'en_US' => 'C-pattern: no magic methods, no service locators, no generated maps. Every line is readable and auditable. No black box.', 'group' => 'home'],
             ['key' => 'home.layer1_card3_title', 'sk_SK' => 'Per-module SQLite', 'en_US' => 'Per-module SQLite', 'group' => 'home'],
-            ['key' => 'home.layer1_card3_text', 'sk_SK' => 'Jeden databázový súbor na modul — users.db, config.db, locales.db. Žiadna infraštruktúra, žiadny ORM, žiadna migračná sieť.', 'en_US' => 'One database file per module — users.db, config.db, locales.db. No infrastructure, no ORM, no migration maze.', 'group' => 'home'],
+            ['key' => 'home.layer1_card3_text', 'sk_SK' => 'Jeden databázový súbor na modul: users.db, config.db, locales.db. Žiadna infraštruktúra, žiadny ORM, žiadna migračná sieť.', 'en_US' => 'One database file per module: users.db, config.db, locales.db. No infrastructure, no ORM, no migration maze.', 'group' => 'home'],
             ['key' => 'home.layer2_title', 'sk_SK' => 'Super rýchle PHP', 'en_US' => 'Super Fast PHP', 'group' => 'home'],
             ['key' => 'home.layer2_card1_title', 'sk_SK' => 'PHP 8.5 + OPcache/JIT', 'en_US' => 'PHP 8.5 + OPcache/JIT', 'group' => 'home'],
             ['key' => 'home.layer2_card1_text', 'sk_SK' => 'Prekompilácia na úrovni jazyka: OPcache drží opcody v pamäti, JIT prekladá horúce cesty do natívneho strojového kódu.', 'en_US' => 'Language-level precompilation: OPcache keeps opcodes in memory, JIT compiles hot paths to native machine code.', 'group' => 'home'],
             ['key' => 'home.layer2_card2_title', 'sk_SK' => 'Dáta cez C', 'en_US' => 'Data through C', 'group' => 'home'],
-            ['key' => 'home.layer2_card2_text', 'sk_SK' => 'SQLite je celé v C — najrýchlejšia cesta k dátam bez ORM vrstvy. Built-in funkcie PHP sú prekompilované C knižnice.', 'en_US' => 'SQLite is pure C — the fastest path to data with no ORM layer. PHP built-ins are precompiled C libraries.', 'group' => 'home'],
+            ['key' => 'home.layer2_card2_text', 'sk_SK' => 'SQLite je celé v C. Najrýchlejšia cesta k dátam bez ORM vrstvy. Built-in funkcie PHP sú prekompilované C knižnice.', 'en_US' => 'SQLite is pure C. The fastest path to data with no ORM layer. PHP built-ins are precompiled C libraries.', 'group' => 'home'],
             ['key' => 'home.layer2_card3_title', 'sk_SK' => 'Bez cache vrstvy', 'en_US' => 'No cache layer', 'group' => 'home'],
             ['key' => 'home.layer2_card3_text', 'sk_SK' => 'Vyhodili sme cache a dostali 100/100 PageSpeed. Rýchlosť nepochádza z cache, ale z odstránenia vrstiev.', 'en_US' => 'We dropped the cache layer and hit 100/100 PageSpeed. Speed comes from removing layers, not from caching.', 'group' => 'home'],
             ['key' => 'home.ratio_value', 'sk_SK' => '215 MB dev → 1,7 MB prod', 'en_US' => '215 MB dev → 1.7 MB prod', 'group' => 'home'],
-            ['key' => 'home.ratio_label', 'sk_SK' => 'Pomer ~126:1 — celý produkčný runtime je menší ako jedna fotka z mobilu.', 'en_US' => '~126:1 — the entire production runtime is smaller than one phone photo.', 'group' => 'home'],
+            ['key' => 'home.ratio_label', 'sk_SK' => 'Pomer ~126:1, celý produkčný runtime je menší ako jedna fotka z mobilu.', 'en_US' => '~126:1, the entire production runtime is smaller than one phone photo.', 'group' => 'home'],
             ['key' => 'home.read_article', 'sk_SK' => 'Čítať článok', 'en_US' => 'Read article', 'group' => 'home'],
 
             // Footer
@@ -200,14 +209,64 @@ final class SeedData
     private static function formsDefaults(): array
     {
         return [
-            ['key' => 'forms.thanks', 'sk_SK' => 'Ďakujeme — vaša odpoveď bola uložená.', 'en_US' => 'Thank you — your response has been saved.', 'group' => 'forms'],
+            ['key' => 'forms.thanks', 'sk_SK' => 'Ďakujeme, vaša odpoveď bola uložená.', 'en_US' => 'Thank you, your response has been saved.', 'group' => 'forms'],
             ['key' => 'forms.submit', 'sk_SK' => 'Odoslať', 'en_US' => 'Send', 'group' => 'forms'],
+            ['key' => 'forms.choose', 'sk_SK' => 'Vyberte jednu možnosť', 'en_US' => 'Choose one', 'group' => 'forms'],
+            ['key' => 'forms.error.consent', 'sk_SK' => 'Súhlas s „{label}“ je potrebný.', 'en_US' => 'Please confirm "{label}".', 'group' => 'forms'],
             ['key' => 'forms.error.required', 'sk_SK' => '{label} je povinné.', 'en_US' => '{label} is required.', 'group' => 'forms'],
             ['key' => 'forms.error.email', 'sk_SK' => '{label} musí byť platná e-mailová adresa.', 'en_US' => '{label} must be a valid e-mail address.', 'group' => 'forms'],
+            ['key' => 'forms.error.date', 'sk_SK' => '{label} musí byť platný dátum.', 'en_US' => '{label} must be a valid date.', 'group' => 'forms'],
             ['key' => 'forms.error.too_long', 'sk_SK' => '{label} je príliš dlhé (maximálne {max} znakov).', 'en_US' => '{label} is too long (max {max} characters).', 'group' => 'forms'],
             ['key' => 'forms.error.choice', 'sk_SK' => '{label} musí byť jedna z ponúkaných možností.', 'en_US' => '{label} must be one of the offered choices.', 'group' => 'forms'],
             ['key' => 'forms.error.answer', 'sk_SK' => 'Vyberte odpoveď.', 'en_US' => 'Choose an answer.', 'group' => 'forms'],
             ['key' => 'forms.error.rate_limit', 'sk_SK' => 'Príliš veľa odoslaní. Skúste to prosím o chvíľu.', 'en_US' => 'Too many submissions. Please try again in a minute.', 'group' => 'forms'],
+        ];
+    }
+
+    /**
+     * Public event surfaces and the four reservation messages.
+     *
+     * The module keeps English floors at every call site, so a tree without
+     * Locales still renders; these rows are what makes a Slovak site speak
+     * Slovak.
+     *
+     * @return list<array{key: string, sk_SK: string, en_US: string, group: string}>
+     */
+    private static function eventsDefaults(): array
+    {
+        return [
+            ['key' => 'events.title', 'sk_SK' => 'Podujatia', 'en_US' => 'Events', 'group' => 'events'],
+            ['key' => 'events.empty', 'sk_SK' => 'Zatiaľ nie sú naplánované žiadne podujatia.', 'en_US' => 'No events are scheduled yet.', 'group' => 'events'],
+            ['key' => 'events.date', 'sk_SK' => 'Dátum', 'en_US' => 'Date', 'group' => 'events'],
+            ['key' => 'events.time', 'sk_SK' => 'Čas', 'en_US' => 'Time', 'group' => 'events'],
+            ['key' => 'events.venue', 'sk_SK' => 'Miesto', 'en_US' => 'Venue', 'group' => 'events'],
+            ['key' => 'events.address', 'sk_SK' => 'Adresa', 'en_US' => 'Address', 'group' => 'events'],
+            ['key' => 'events.capacity', 'sk_SK' => 'Kapacita', 'en_US' => 'Capacity', 'group' => 'events'],
+            ['key' => 'events.remaining', 'sk_SK' => 'Voľných miest', 'en_US' => 'Seats left', 'group' => 'events'],
+            ['key' => 'events.reserve', 'sk_SK' => 'Rezervovať miesto', 'en_US' => 'Reserve a place', 'group' => 'events'],
+            ['key' => 'events.reservation_name', 'sk_SK' => 'Meno', 'en_US' => 'Name', 'group' => 'events'],
+            ['key' => 'events.reservation_email', 'sk_SK' => 'E-mail', 'en_US' => 'E-mail', 'group' => 'events'],
+            ['key' => 'events.reservation_phone', 'sk_SK' => 'Telefón', 'en_US' => 'Phone', 'group' => 'events'],
+            ['key' => 'events.reservation_note', 'sk_SK' => 'Poznámka', 'en_US' => 'Note', 'group' => 'events'],
+            ['key' => 'events.party_size', 'sk_SK' => 'Počet osôb', 'en_US' => 'Party size', 'group' => 'events'],
+            ['key' => 'events.consent', 'sk_SK' => 'Súhlasím, aby ste moje údaje použili na vybavenie rezervácie.', 'en_US' => 'I agree that my details may be used to handle this reservation.', 'group' => 'events'],
+            ['key' => 'events.submit', 'sk_SK' => 'Odoslať rezerváciu', 'en_US' => 'Send reservation', 'group' => 'events'],
+            ['key' => 'events.thanks', 'sk_SK' => 'Rezerváciu sme prijali. Ozveme sa e-mailom, keď ju potvrdíme.', 'en_US' => 'We received your reservation. We will confirm it by e-mail.', 'group' => 'events'],
+            ['key' => 'events.past', 'sk_SK' => 'Toto podujatie sa už uskutočnilo.', 'en_US' => 'This event has already taken place.', 'group' => 'events'],
+            ['key' => 'events.closed', 'sk_SK' => 'Rezervácie pre toto podujatie sú zatvorené.', 'en_US' => 'Reservations for this event are closed.', 'group' => 'events'],
+            ['key' => 'events.full', 'sk_SK' => 'Podujatie je plné.', 'en_US' => 'This event is full.', 'group' => 'events'],
+            ['key' => 'events.error.required', 'sk_SK' => 'Toto pole je povinné.', 'en_US' => 'This field is required.', 'group' => 'events'],
+            ['key' => 'events.error.email', 'sk_SK' => 'Zadajte platnú e-mailovú adresu.', 'en_US' => 'Enter a valid e-mail address.', 'group' => 'events'],
+            ['key' => 'events.error.party', 'sk_SK' => 'Počet osôb musí byť celé číslo od 1 do kapacity.', 'en_US' => 'Party size must be a whole number from 1 to the capacity.', 'group' => 'events'],
+            ['key' => 'events.error.consent', 'sk_SK' => 'Bez súhlasu rezerváciu nevieme vybaviť.', 'en_US' => 'We need your consent to handle the reservation.', 'group' => 'events'],
+            ['key' => 'events.error.rate_limit', 'sk_SK' => 'Príliš veľa pokusov. Skúste to o chvíľu.', 'en_US' => 'Too many attempts. Please try again shortly.', 'group' => 'events'],
+            ['key' => 'events.mail.acknowledgement_subject', 'sk_SK' => 'Prijali sme vašu rezerváciu: {event}', 'en_US' => 'We received your reservation: {event}', 'group' => 'events'],
+            ['key' => 'events.mail.confirmation_subject', 'sk_SK' => 'Vaše miesto je potvrdené: {event}', 'en_US' => 'Your place is confirmed: {event}', 'group' => 'events'],
+            ['key' => 'events.mail.cancellation_subject', 'sk_SK' => 'Vaša rezervácia bola zrušená: {event}', 'en_US' => 'Your reservation was cancelled: {event}', 'group' => 'events'],
+            ['key' => 'events.mail.acknowledgement_body', 'sk_SK' => 'Rezerváciu sme prijali a miesto držíme, kým ju organizátor potvrdí.', 'en_US' => 'We received your reservation and are holding the seats until the organizer confirms.', 'group' => 'events'],
+            ['key' => 'events.mail.confirmation_body', 'sk_SK' => 'Vaše miesto je potvrdené. Tešíme sa na vás.', 'en_US' => 'Your place is confirmed. We look forward to seeing you.', 'group' => 'events'],
+            ['key' => 'events.mail.cancellation_body', 'sk_SK' => 'Vaša rezervácia bola zrušená. Miesta sa uvoľnili.', 'en_US' => 'Your reservation was cancelled and the seats were released.', 'group' => 'events'],
+            ['key' => 'events.mail.operator_body', 'sk_SK' => 'Prišla nová rezervácia.', 'en_US' => 'A new reservation arrived.', 'group' => 'events'],
         ];
     }
 }

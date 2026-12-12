@@ -32,6 +32,8 @@ final readonly class LocalStorageProvider
         'application/pdf' => ['pdf'],
         'text/plain'      => ['txt'],
         'text/markdown'   => ['md'],
+        'video/mp4'       => ['mp4'],
+        'video/webm'      => ['webm'],
     ];
 
     private string $basePath;

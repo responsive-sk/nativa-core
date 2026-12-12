@@ -4,12 +4,12 @@ declare(strict_types = 1);
 
 namespace Modules\KernelTheme\Theme;
 
-use Shell\ShellNavItem;
+use Modules\Core\Domain\ShellNavItem;
 use Modules\ContentLocale\Interfaces\HTTP\ContentLocaleServices;
-use Shell\PageContext;
-use Shell\ShellContext;
-use Themes\FrontendLayout;
-use Themes\ThemeModule;
+use Modules\Core\Interfaces\HTTP\PageContext;
+use Modules\Core\Interfaces\HTTP\ShellContext;
+use Modules\Core\Interfaces\HTTP\FrontendLayout;
+use Modules\Core\Domain\Contracts\ThemeModule;
 
 /**
  * KernelTheme — the trimmed design the kernel-only tree renders with.
@@ -91,6 +91,13 @@ final class KernelTheme implements ThemeModule
         ]);
     }
 
+    /**
+     * The page's only `<main>`.
+     *
+     * `FrontendLayout::render` is the one caller. A surface returns its own
+     * block markup and never calls this: the second call nests the landmark,
+     * and the sheet pays every gutter twice on a narrow screen.
+     */
     public function pageWrap(string $content): string
     {
         return '<main class="k-main">' . "\n"
@@ -100,19 +107,17 @@ final class KernelTheme implements ThemeModule
 
     public function homepage(PageContext $context): string
     {
-        return $this->pageWrap($this->section($context->copy['title'] ?? 'Home', ''));
+        return $this->section($context->copy['title'] ?? 'Home', '');
     }
 
     public function blogIndex(PageContext $context): string
     {
-        return $this->pageWrap($this->section('Blog', $this->links($context->articles)));
+        return $this->section('Blog', $this->links($context->articles));
     }
 
     public function blogSearch(PageContext $context): string
     {
-        return $this->pageWrap(
-            $this->section('Search: ' . $context->query, $this->links($context->results)),
-        );
+        return $this->section('Search: ' . $context->query, $this->links($context->results));
     }
 
     public function blogArticle(PageContext $context): string
@@ -120,12 +125,10 @@ final class KernelTheme implements ThemeModule
         // `bodyHtml` is rendered by MarkdownRenderer and passed through, never
         // escaped — escaping markup the kernel itself produced would show the
         // reader the source instead of the article.
-        return $this->pageWrap(
-            '<article class="k-article">'
+        return '<article class="k-article">'
             . '<h1 class="k-section__title">' . self::e($context->title) . '</h1>'
             . '<div class="k-article__body">' . $context->bodyHtml . '</div>'
-            . '</article>',
-        );
+            . '</article>';
     }
 
     public function articleTail(string $html): string
@@ -137,19 +140,19 @@ final class KernelTheme implements ThemeModule
     {
         $title = null !== $context->tag ? 'Tag: ' . $context->tag : 'Tags';
 
-        return $this->pageWrap($this->section($title, $this->links($context->articles)));
+        return $this->section($title, $this->links($context->articles));
     }
 
     public function blogCategories(PageContext $context): string
     {
         $title = $context->category ?? 'Categories';
 
-        return $this->pageWrap($this->section($title, $this->links($context->articles)));
+        return $this->section($title, $this->links($context->articles));
     }
 
     public function authorProfile(PageContext $context): string
     {
-        return $this->pageWrap($this->section($this->authorName($context), $this->links($context->articles)));
+        return $this->section($this->authorName($context), $this->links($context->articles));
     }
 
     public function errorContent(int $status, string $title, string $detail): string

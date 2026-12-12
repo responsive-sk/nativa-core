@@ -5,6 +5,262 @@ says so here too, because a changelog that only lists what worked is a brochure.
 
 ## Unreleased
 
+### The module lifecycle is one transaction per command
+
+`module:add`, `module:remove` and the new `module:reinstall <Name>` run through
+`ModuleInstaller` as one transaction each. A slice is copied into a dot-prefixed
+staging sibling and moved into place with one rename; a copy that fails leaves
+no target and no staging directory. Removal renames the slice out of
+`src/Modules` before it deletes anything, so a failed delete reports the trash
+path as a leftover instead of turning a removal that already happened into an
+error.
+
+`module:reinstall` replaces the two-command round trip: it stages a fresh
+catalogue copy beside the installed slice, renames the installed slice aside,
+moves the staged copy in, and puts the previous slice back if the swap fails.
+Importers do not block it, because the same namespace is replaced. The panel's
+Reinstall button calls the same service, so the button and the command cannot
+drift. A crash between the two renames used to leave the only copy under a
+trash name that the next sweep deleted; that backup is now named
+`.reinstall-<Name>-<hex>`, and the next locked operation restores it when the
+target is missing and deletes it when the swap completed. A completed swap
+renames the backup to `.trash-` before deleting it, so a backup that outlives
+its reinstall can never be restored after an operator later removes the module.
+
+`module:add <Name> --with-dependencies` installs the missing closure in plan
+order, dependencies first, and removes the slices it created in reverse order
+when a later copy fails. Without the flag the command still refuses an
+incomplete closure and copies nothing. A rolled-back plan now flushes the page
+cache too, because a page rendered while the plan was mid-copy describes a
+module set that no longer exists.
+
+Every write holds one non-blocking lock on
+`storage/cache/module-lifecycle.lock`; a second writer is refused before it
+copies anything, and the lock is re-entrant for the registry, which replaces
+the catalogue and reinstalls the slice under the same lock. A failed registry
+update restores the previous catalogue and leaves the installed slice present.
+
+Registry downloads sit outside that lock now. `module:install`, `module:update`
+and `module:update --all` download and verify every archive before taking it,
+so a slow network no longer refuses a second writer for a transaction that has
+not started; the tree checks run again under the lock. `update all` stages the
+whole batch first, which means a download failure leaves the tree untouched
+instead of updating the modules before it.
+
+`ModuleInstaller::copyTree()` now keeps a file's mode and copies a symlink as a
+link. An absolute link, a link that leaves the slice and a dangling link are
+refused with the path and the target, so a slice cannot install an empty
+directory where a link was, or link the installed copy back at the catalogue.
+
+A slice installed flat before its catalogue entry moved into a group is still
+the installed slice: `module:remove` resolves it, `module:add` refuses it
+instead of copying a second one beside it, and `module:reinstall` relocates it
+to the grouped path the source's namespace now requires. Both shapes can be
+present at once, and the flat copy still answers `Modules\<Name>`, so removal
+deletes every copy and reinstall deletes the stray after the swap instead of
+leaving a stale second slice loadable. The sweep also covers the catalogue
+root, so a crashed registry swap no longer leaves its `.install-`/`.trash-`
+siblings in `modules/` for the next swap to stage beside.
+
+A reinstall is still two renames: a request that reads the module tree exactly
+between them can miss the slice for the duration of one rename. Writers are
+serialised; readers are not. Closing that window needs an atomic directory
+exchange PHP does not expose.
+
+Measured: `composer test` 2 301 tests and 15 716 assertions, 19 skipped. The
+new coverage pins a stranded reinstall backup, a backup beside a completed
+swap, a backup whose delete fails after the swap, a grouped reinstall, a slice
+relocated out of the flat shape, a stray copy in the other shape removed by a
+reinstall and by a removal, catalogue leftovers swept, the lifecycle lock
+free during an install and an update download, forced removal naming its
+holders, the page-cache flush on rollback, file modes, and every symlink
+outcome.
+
+### A literal route segment wins over a placeholder
+
+`Router::matchPass()` now prefers the pattern with more literal segments inside
+a pass, so `/mark/presentations/{id}/slides/create` reaches the create form and
+not `/slides/{slideId}` with a slide id of `create`. The rule was already in the
+method's own docblock; only the static pass implemented it, so which route
+answered a request depended on the order the filesystem handed the action files
+back. The admin smoke job caught it as a 404 on a page the suite renders a
+dozen times, because no test asked the router which route a request gets.
+
+### An oversized POST says what happened to it
+
+PHP drops `$_POST` and `$_FILES` when a request is larger than `post_max_size`,
+so the CSRF token in the body goes with it and the operator was told the token
+failed. `CsrfMiddleware` now compares `Content-Length` with the limit and, only
+when the request is over it, names the limit instead. Every other refusal keeps
+the sentence it had, which is what the existing probes read.
+
+### The admin smoke walks the deck file both ways
+
+`bin/build/mark-smoke.sh` downloads a deck through the panel, asserts the
+filename and the front matter, uploads that file back without replace (400, the
+stored deck untouched) and with replace (302, the same row rewritten). The same
+section now stands on both bounds an upload is answered by: a file one byte over
+the import's own cap (400, the cap in the sentence, no row written) and a body
+over `post_max_size` (403 naming the limit rather than the token). Both limits
+are pinned with `-d` on the smoke's own server line, because a bound inherited
+from a workstation's php.ini would move the assertion, and the cap itself is
+read from the action rather than spelled in the gate. A wrong token is answered
+with the exact body it always was, `CSRF token validation failed`, and the gate
+asserts the whole body rather than a substring: the limit branch keys on
+`Content-Length`, so a small form is exactly where it must not fire.
+
+### The panel imports a deck from one uploaded file
+
+The deck list carries an import form: one `.md` file, a replace checkbox and
+`Import .md`, answered by `POST /mark/presentations/import`. The route reads the
+file with `DeckMarkdown::readUpload()`, the same reader as the CLI with one
+rule dropped: an upload has no locale folder for the path to agree with, so the
+filename is not required to match the slug. Every value is still judged, and a
+refusal names the file and the line and writes nothing.
+
+The upload is capped at 262 144 B, checked by reading one byte over the cap
+rather than trusting the size the browser reported, which is about 25 times
+the largest deck this tree exports. A stored deck is matched by locale and slug
+and replaced only when replace is ticked; the write is
+`PresentationService::writeDeck()`, the hero flag goes through `setHero()`, and
+the page cache is invalidated once. The permission is the section's own
+`Permissions::CONTENT`; no new permission, no lock and no media copying.
+
+### A deck downloads from its panel row
+
+The deck list's disclosure carries `Download .md`, a read-only route
+(`GET /mark/presentations/{id}/download`) that returns the same bytes
+`presentations:export` would write, with
+`Content-Disposition: attachment; filename="<slug>.md"`. Nothing is written
+and no cache is invalidated. The filename is the one the import matches, so
+the operator saves the file into the locale's folder and the path then agrees
+with the front matter.
+
+`PresentationService::portable()` is the one place that turns a deck row, its
+slides and their cells into the codec's input; the export command and the
+route both call it.
+
+### A deck travels as one Markdown file
+
+`php bin/nativa presentations:export <dir>` writes each deck as
+`<dir>/<locale>/<slug>.md`: front matter only, one slide per block, the cells
+of a grid in a block sequence. `presentations:import <dir>` reads that tree
+back, validates every file before the first write, and writes each deck in one
+transaction. `--force` replaces an existing deck, `--dry-run` reports and
+stops, and a file the reader did not write is refused with its line rather
+than guessed at. Dangling media paths are reported and kept, and a hero import
+leaves its locale with one hero.
+
+The codec is `DeckMarkdown`, the write is
+`PresentationService::writeDeck()`, and the closed sets the panel already
+judged are now `DeckStatus`, `DeckTransition` and `SlideTone`.
+
+Measured: 27 port tests and 166 assertions, 124 module tests and 877
+assertions, this tree exported to 6 decks in 38 424 B, and a re-export with 0
+carriage returns after the CRLF fix.
+`docs/kernel-status/55-presentation-markdown-port.md` records the round.
+
+### The article and page editors open in four tabs
+
+The panel's article editor opens as Article, Cover, Publishing and Content,
+and the page editor as Page, SEO, Cover and Content. Both bars switch panels
+without navigating and write `?stage=` through `replaceState`. Every field
+stays in the document, so the POST reads the same payload whichever tab was
+open, and without the script the panels stack. A refused field opens the tab
+that holds it: an empty title lands on Article, an empty body on Content, and
+a refused slug on Page.
+
+The tabs are one component, `MarkTabs`, in Cardboard, with `mark-tabs.js`. The
+slide editor was moved onto it, so its own stage helper, tab bar and
+`slide-tabs.js` are gone and a second copy of the bar has no home.
+
+Measured in Chromium at 1280 px, the article editor went from 1 471 to 900 px
+and the page editor from 1 318 to 900; at 390 px from 1 532 to 900 and from
+1 365 to 900. The create forms are unchanged and measured 676 and 494 px.
+`docs/kernel-status/54-panel-form-tabs.md` records the round, and the two
+editors' tabs are in the canonical `blog` and `pages` specs.
+
+### A slide form in four tabs, and lists that fold their writes
+
+The panel's slide editor opens as four tabs: Slide, Media, Layout and Cells.
+The bar switches panels without navigating, so a half-written form keeps what
+was typed, and every field stays in the document whichever tab is open. A
+refused save opens the tab that holds the refused field, whether the refusal
+names a title, a picture without alternative text, a layout or a cell. Every
+field name, refusal and no-script path is unchanged; without the script the
+panels stack.
+
+The deck list is three columns, and the hero toggle and the delete form sit
+behind a `More` disclosure. The slides list names the layout in a badge
+instead of drawing it in every row, and the two move forms and the delete
+form sit behind `Move`. Both tables scroll inside the panel's own wrapper on
+a narrow screen.
+
+The measured page at 1280 px went from 982 to 900 for an `auto` slide and
+from 2 893 to 900 for a `2x2` slide with its cells open, and at 390 px from
+1 027 to 900 and 3 110 to 900. The form carries 397 B more for `auto` and
+488 B more for `2x2`, with the same controls, because the bar and the panel
+attributes are added. The suite read 2 066 tests and 14 432 assertions, and
+the cells were dragged and the picker opened from a tab at 390 px.
+`docs/kernel-status/53-slide-editor-tabs.md` records the round.
+
+### A slide lays its content out in a grid of sections
+
+A slide was one fixed arrangement: eyebrow and title on the left, the body on
+the right, and the whole deck decided by its `split` setting. A slide now
+carries a `layout` from `auto`, `2x1`, `1x2`, `2x2`, `3x3` and `4x4`, and a
+grid slide stores one section per cell in `presentation_slide_sections`,
+keyed by row and column. Four kinds: a heading, Markdown text, a pull quote
+and a still or clip.
+
+`PresentationService::replaceSections()` replaces a slide's cells in one
+transaction and returns the stored cells the new layout no longer covers, so
+a shrunk grid says what it dropped in the toast. The panel's slide form
+offers the layout and, once the slide has a grid, one field set per cell in
+the same POST, with no new route and no new script. `auto` leaves the cells
+dormant, so the select is reversible rather than a delete button.
+
+The deck renders a grid as a CSS grid with one cell per section, stacks the
+cells in reading order on a narrow page and on paper, and prints the slide's
+own words in the first cell when the grid has nothing else. The landing band
+reads a grid slide's first text or quote cell when the slide has no body.
+`deck.css` measured 16 613 B, the module 70 tests and 515 assertions, the
+suite 2 035 tests and 14 215 assertions.
+
+The form and the deck were read at 1280 px and 390 px from a seeded session.
+Spans and dragging a cell stay open; the round records both in
+`docs/kernel-status/47-slide-grid-sections.md`.
+
+### A deck's slides reorder in one drag
+
+The panel's slide list had one step per round trip: an up arrow and a down
+arrow per row, each a POST and a full reload. Every row is now a drag target,
+and the drop posts the deck's slide ids in their new order to one route.
+
+`PresentationService::reorderSlides()` writes that list through `renumber()`,
+the method `moveSlide()` already used, and refuses anything that is not
+exactly the deck's own slides: a missing id, a repeated one, a wrong length or
+another deck's slide changes nothing and answers 400. The route is
+`POST /mark/presentations/{id}/order` and not `/slides/order`, which is the
+shape the screen suggests: `MarkSlideEditAction` answers
+`GET|POST /mark/presentations/{id}/slides/{slideId}`, the router takes the
+first pattern that matches in filesystem scan order, and a checkout that
+scanned the edit route first would read `order` as a slide id and answer 404.
+
+The 4 614 B `slide-order.js` is a classic script inlined from the module, with
+no library and no new entry in `Frontend/packages`. It creates the handle
+itself, so a page whose script did not run shows no affordance it cannot
+honour, and the up and down buttons stay as the keyboard and no JavaScript
+path. `fetch` follows the 302, so success navigates to the answer that carries
+the toast and the renumbered rows, and a 400 or a failed request puts the rows
+back where the page rendered them.
+
+The drag was not watched in a browser in this checkout, and the round says so
+in `docs/kernel-status/46-slide-order-drag.md` rather than claiming it. Touch,
+undo and cross-deck dragging stay open. `NameOwnershipContractTest` caught the
+round's own draft spelling `_token` twice; the test now reads the field name
+off `CardboardLayout::csrfField()` instead of raising the ceiling.
+
 ### The hero title's two lines stop touching
 
 The landing's `.site-hero__title` is a flex column of two rows, and its

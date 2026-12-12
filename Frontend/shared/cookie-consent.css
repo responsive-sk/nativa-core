@@ -1,0 +1,145 @@
+/*
+ * cookie-consent.css: the shared banner for `cookie-consent.ts`.
+ *
+ * Every theme imports this file beside the module, so a reader meets the same
+ * consent surface whatever the theme. A theme recolours it through the
+ * `--ncc-*` variables instead of overriding the rules. The banner is fixed
+ * rather than modal: the page underneath stays readable, scrollable and
+ * clickable, which is the honest shape for a notice that asks a question.
+ */
+
+.ncc-banner {
+    position: fixed;
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    left: 16px;
+    z-index: 9000;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    align-items: center;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 16px 20px;
+    border: 1px solid var(--ncc-line, rgba(27, 26, 23, .18));
+    border-radius: 10px;
+    background: var(--ncc-bg, #fffdf7);
+    color: var(--ncc-ink, #1b1a17);
+    box-shadow: 0 12px 40px rgba(0, 0, 0, .18);
+    font-size: .9375rem;
+    line-height: 1.45;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(calc(100% + 24px));
+    transition: transform .24s ease, opacity .24s ease, visibility 0s linear .24s;
+}
+
+/* `display: flex` above would win over the user agent's `[hidden]` rule. */
+.ncc-banner[hidden] {
+    display: none;
+}
+
+.ncc-banner--open {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: transform .24s ease, opacity .24s ease;
+}
+
+.ncc-banner__text {
+    flex: 1 1 320px;
+    margin: 0;
+}
+
+.ncc-banner__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    align-items: center;
+    margin-left: auto;
+}
+
+.ncc-banner__policy {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.ncc-banner__policy:hover,
+.ncc-banner__policy:focus-visible {
+    text-decoration-thickness: 2px;
+}
+
+.ncc-banner__button {
+    min-height: 40px;
+    padding: 8px 16px;
+    border: 1px solid var(--ncc-ink, #1b1a17);
+    border-radius: 6px;
+    background: var(--ncc-ink, #1b1a17);
+    color: var(--ncc-bg, #fffdf7);
+    font: inherit;
+    line-height: 1.2;
+    cursor: pointer;
+}
+
+.ncc-banner__button--quiet {
+    border-color: var(--ncc-line, rgba(27, 26, 23, .35));
+    background: transparent;
+    color: inherit;
+}
+
+.ncc-banner__button:hover,
+.ncc-banner__button:focus-visible {
+    opacity: .88;
+}
+
+.ncc-banner__button:focus-visible,
+.ncc-banner__policy:focus-visible {
+    outline: 2px solid var(--ncc-focus, #2f6fed);
+    outline-offset: 2px;
+}
+
+/*
+ * The themes swap their tokens on `[data-theme="dark"]`; the banner follows
+ * the attribute rather than reading a theme's private variables. The media
+ * query covers a page that never ran the pre-paint restore.
+ */
+[data-theme="dark"] .ncc-banner {
+    --ncc-bg: #191a1d;
+    --ncc-ink: #f2efe7;
+    --ncc-line: rgba(242, 239, 231, .22);
+}
+
+@media (prefers-color-scheme: dark) {
+    html:not([data-theme="light"]) .ncc-banner {
+        --ncc-bg: #191a1d;
+        --ncc-ink: #f2efe7;
+        --ncc-line: rgba(242, 239, 231, .22);
+    }
+}
+
+@media (max-width: 34em) {
+    .ncc-banner {
+        right: 10px;
+        bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+        left: 10px;
+        padding: 14px 16px;
+    }
+
+    .ncc-banner__actions {
+        width: 100%;
+        margin-left: 0;
+    }
+
+    .ncc-banner__button {
+        flex: 1 1 auto;
+        min-height: 44px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ncc-banner,
+    .ncc-banner--open {
+        transition: none;
+    }
+}

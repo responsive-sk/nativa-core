@@ -11,6 +11,7 @@ use Modules\Tooling\RegistryTransport;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Tests\Support\PreservesCache;
 
 /**
  * ModuleRegistryTest — the registry producer and consumer meet at a static
@@ -19,10 +20,16 @@ use RuntimeException;
  */
 final class ModuleRegistryTest extends TestCase
 {
+    use PreservesCache;
+
     private string $root;
 
     protected function setUp(): void
     {
+        parent::setUp();
+
+        $this->captureCache();
+
         $this->root = sys_get_temp_dir() . '/nativa-registry-' . bin2hex(random_bytes(6));
 
         mkdir($this->root . '/modules', 0o775, true);
@@ -34,6 +41,10 @@ final class ModuleRegistryTest extends TestCase
     protected function tearDown(): void
     {
         self::removeTree($this->root);
+
+        $this->restoreCache();
+
+        parent::tearDown();
     }
 
     #[Test]
@@ -66,6 +77,47 @@ final class ModuleRegistryTest extends TestCase
         $lock = json_decode((string) file_get_contents($this->root . '/storage/module-registry.json'), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame('1.2.3', $lock['modules']['Beta']['version']);
         self::assertSame('1.2.3', $lock['modules']['Alpha']['version']);
+    }
+
+    /**
+     * The lifecycle lock protects the tree, not the network. A download used
+     * to hold it for its whole duration, refusing every other writer for an
+     * operation that had not started yet. The transport probes the lock from
+     * a second descriptor, which `flock()` treats as a separate owner, and
+     * must find it free for both install and update.
+     */
+    #[Test]
+    public function archivesAreDownloadedOutsideTheLifecycleLock(): void
+    {
+        $this->writeModule('Alpha', 'final class Alpha {}');
+        $this->writeModule('Beta', 'final class Beta {}');
+
+        $first = $this->buildRegistry();
+        $installProbe = $this->lockProbe($this->transport($first));
+
+        $this->registry($first, $installProbe)->install('Beta');
+
+        self::assertFalse($installProbe->lockWasHeld, 'An install download must not hold the lifecycle lock.');
+
+        $this->writeModule('Beta', 'final class Beta { public function version(): string { return "2.0.0"; } }');
+        $second = $this->buildRegistry('2.0.0', true);
+        $updateProbe = $this->lockProbe($this->transport($second));
+
+        $this->registry($second, $updateProbe)->update('Beta');
+
+        self::assertFalse($updateProbe->lockWasHeld, 'An update download must not hold the lifecycle lock.');
+    }
+
+    private function lockProbe(RegistryTransport $inner): LockProbeTransport
+    {
+        $path = APP_BASE_PATH . '/storage/cache/module-lifecycle.lock';
+        $directory = dirname($path);
+
+        if (!is_dir($directory) && !mkdir($directory, 0o775, true) && !is_dir($directory)) {
+            throw new RuntimeException('Cannot create the lifecycle lock directory: ' . $directory);
+        }
+
+        return new LockProbeTransport($inner, $path);
     }
 
     #[Test]
@@ -438,6 +490,80 @@ final class ModuleRegistryTest extends TestCase
         self::assertArrayNotHasKey('Ghost', $index['modules']);
     }
 
+    /**
+     * The update replaces the catalogue and then the slice in one transaction.
+     * A reinstall that fails must put the catalogue back and leave the
+     * installed slice present, not absent between a remove and an add.
+     */
+    #[Test]
+    public function anUpdateFailureLeavesTheInstalledSlicePresent(): void
+    {
+        $this->writeModule('Alpha', 'final class Alpha {}');
+        $this->writeModule('Beta', 'final class Beta {}');
+
+        $first = $this->buildRegistry();
+        $this->registry($first)->install('Beta');
+
+        $installed = $this->root . '/src/Modules/Beta/src/Beta.php';
+        $before = (string) file_get_contents($installed);
+
+        $this->writeModule('Beta', 'final class Beta { public function version(): string { return "2.0.0"; } }');
+        $second = $this->buildRegistry('2.0.0', true);
+        $this->addUnknownDependency($second, 'Beta');
+
+        try {
+            $this->registry($second)->update('Beta');
+            $this->fail('An update whose reinstall fails must be refused.');
+        } catch (RuntimeException $e) {
+            self::assertStringContainsString('previous version restored', $e->getMessage());
+            self::assertStringContainsString('Ghost', $e->getMessage());
+        }
+
+        self::assertFileExists($installed, 'The installed slice must never be absent during an update.');
+        self::assertSame($before, (string) file_get_contents($installed));
+        self::assertDirectoryExists($this->root . '/src/Modules/Beta');
+        self::assertSame([], glob($this->root . '/src/Modules/.install-Beta-*') ?: []);
+        self::assertSame([], glob($this->root . '/src/Modules/.trash-Beta-*') ?: []);
+        self::assertSame([], glob($this->root . '/modules/.install-Beta-*') ?: []);
+        self::assertSame([], glob($this->root . '/modules/.trash-Beta-*') ?: []);
+
+        /** @var array{schema_version: int, version: string, modules: array<string, array{requires: list<string>, archive: string, sha256: string}>} $index */
+        $index = json_decode((string) file_get_contents($this->root . '/modules/catalogue.json'), true, 512, JSON_THROW_ON_ERROR);
+        self::assertArrayNotHasKey('Ghost', $index['modules']);
+    }
+
+    /**
+     * The catalogue copy is atomic too: a target that cannot be installed
+     * leaves no partially copied entry behind as installable code.
+     */
+    #[Test]
+    public function aFailedCatalogueCopyLeavesNoEntry(): void
+    {
+        $this->writeModule('Alpha', 'final class Alpha {}');
+        $this->writeModule(
+            'Beta',
+            "use Modules\\Alpha\\Alpha;\n\nfinal class Beta\n{\n    public function dependency(): string\n    {\n        return Alpha::class;\n    }\n}",
+        );
+
+        $registryDir = $this->buildRegistry();
+
+        // A file where the catalogue entry belongs makes installTree refuse.
+        file_put_contents($this->root . '/modules/Alpha', 'blocked');
+
+        try {
+            $this->registry($registryDir)->install('Beta');
+            $this->fail('An occupied catalogue target must refuse the install.');
+        } catch (RuntimeException $e) {
+            self::assertStringContainsString("Cannot install 'Alpha'", $e->getMessage());
+        }
+
+        self::assertFileExists($this->root . '/modules/Alpha');
+        self::assertDirectoryDoesNotExist($this->root . '/modules/Beta');
+        self::assertDirectoryDoesNotExist($this->root . '/src/Modules/Beta');
+        self::assertSame([], glob($this->root . '/modules/.install-*') ?: []);
+        self::assertFileDoesNotExist($this->root . '/storage/module-registry.json');
+    }
+
     #[Test]
     public function removesCopiedCataloguesWhenTheInstallerRefuses(): void
     {
@@ -446,8 +572,8 @@ final class ModuleRegistryTest extends TestCase
 
         $registryDir = $this->buildRegistry();
 
-        // A file where the slice directory belongs makes ModuleInstaller::add()
-        // fail after the registry has already copied modules/Beta. The failed
+        // A file where the slice directory belongs makes the atomic install
+        // refuse after the registry has already copied modules/Beta. The failed
         // install must not leave that catalogue entry behind as installable code.
         file_put_contents($this->root . '/src/Modules/Beta', 'blocked');
 
@@ -455,7 +581,8 @@ final class ModuleRegistryTest extends TestCase
             $this->registry($registryDir)->install('Beta');
             $this->fail('The installer should refuse a slice path occupied by a file.');
         } catch (RuntimeException $e) {
-            self::assertStringContainsString('Cannot create directory', $e->getMessage());
+            self::assertStringContainsString("Cannot install 'Beta'", $e->getMessage());
+            self::assertStringContainsString('already exists', $e->getMessage());
         }
 
         self::assertDirectoryDoesNotExist($this->root . '/modules/Beta');
@@ -739,5 +866,42 @@ final class ModuleRegistryTest extends TestCase
         }
 
         @rmdir($path);
+    }
+}
+
+/**
+ * A transport wrapper that records whether the lifecycle lock is held while a
+ * download is in flight.
+ *
+ * `flock()` treats a second `fopen()` of the same file as a separate owner, so
+ * the probe fails exactly when the registry holds the lock itself.
+ */
+final class LockProbeTransport implements RegistryTransport
+{
+    public bool $lockWasHeld = false;
+
+    public function __construct(
+        private readonly RegistryTransport $inner,
+        private readonly string $path,
+    ) {
+    }
+
+    public function get(string $url, int $limit): string
+    {
+        $handle = @fopen($this->path, 'c');
+
+        if (false === $handle) {
+            throw new RuntimeException('Cannot open the lifecycle lock: ' . $this->path);
+        }
+
+        if (!flock($handle, LOCK_EX | LOCK_NB)) {
+            $this->lockWasHeld = true;
+        } else {
+            flock($handle, LOCK_UN);
+        }
+
+        fclose($handle);
+
+        return $this->inner->get($url, $limit);
     }
 }

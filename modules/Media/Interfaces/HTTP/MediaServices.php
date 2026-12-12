@@ -8,9 +8,11 @@ use Modules\Core\Infrastructure\Env;
 use Modules\Database\Infrastructure\Persistence\DatabaseConnectionManager;
 use Modules\Media\Application\Services\LocalThumbnail;
 use Modules\Media\Application\Services\MediaFolderService;
+use Modules\Media\Application\Services\MediaGalleryService;
 use Modules\Media\Application\Services\MediaService;
 use Modules\Media\Domain\Model\MediaAsset;
 use Modules\Media\Infrastructure\Persistence\MediaFolderRepository;
+use Modules\Media\Infrastructure\Persistence\MediaGalleryRepository;
 use Modules\Media\Infrastructure\Persistence\MediaRepository;
 use Modules\Media\Infrastructure\Storage\Providers\CloudinaryApi;
 use Modules\Media\Infrastructure\Storage\Providers\MediaProviderInterface;
@@ -35,6 +37,10 @@ final class MediaServices
     private static ?MediaFolderRepository $folderRepository = null;
 
     private static ?MediaFolderService $folderService = null;
+
+    private static ?MediaGalleryRepository $galleryRepository = null;
+
+    private static ?MediaGalleryService $galleryService = null;
 
     private static ?MediaProviderInterface $storage = null;
 
@@ -68,6 +74,27 @@ final class MediaServices
     {
         return self::$folderService ??= new MediaFolderService(
             self::folderRepository(),
+            DatabaseConnectionManager::instance()->connect('media'),
+        );
+    }
+
+    public static function galleryRepository(): MediaGalleryRepository
+    {
+        return self::$galleryRepository ??= new MediaGalleryRepository(
+            DatabaseConnectionManager::instance()->connect('media'),
+        );
+    }
+
+    /**
+     * The gallery operations service. Takes the routed media connection for
+     * the same reason `folders()` does: `UnitOfWork` nests per database, and a
+     * transaction opened on another connection to the same file would be
+     * invisible to the repository writing through this one.
+     */
+    public static function galleries(): MediaGalleryService
+    {
+        return self::$galleryService ??= new MediaGalleryService(
+            self::galleryRepository(),
             DatabaseConnectionManager::instance()->connect('media'),
         );
     }
@@ -165,6 +192,8 @@ final class MediaServices
         self::$repository = null;
         self::$folderRepository = null;
         self::$folderService = null;
+        self::$galleryRepository = null;
+        self::$galleryService = null;
         self::$storage = null;
         self::$cloudinaryApi = null;
         self::$cloudinaryApiResolved = false;

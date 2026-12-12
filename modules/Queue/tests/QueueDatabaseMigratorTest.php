@@ -67,7 +67,7 @@ final class QueueDatabaseMigratorTest extends TestCase
         $migrator = new QueueDatabaseMigrator($this->pdo);
         $this->connection = new PdoConnection($this->pdo, 'queue');
         $migrator->run($output);
-        // Re-running is safe (the `bin/cms migrate` contract).
+        // Re-running is safe (the `bin/nativa migrate` contract).
         $migrator->run($output);
 
         $tables = Statement::query(

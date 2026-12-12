@@ -71,6 +71,44 @@ final class LocalStorageProviderTest extends TestCase
         $provider = new LocalStorageProvider();
 
         $this->assertFalse($provider->isAllowed($relative), 'A PNG renamed to .jpg must not be served.');
+
+        $clip = 'tests/upload-' . bin2hex(random_bytes(8)) . '.mp4';
+        $fullClip = AppPaths::instance()->storage('uploads/' . $clip);
+        file_put_contents($fullClip, self::png());
+        $this->created[] = $fullClip;
+
+        $this->assertFalse($provider->isAllowed($clip), 'A PNG renamed to .mp4 must not be served.');
+    }
+
+    #[Test]
+    public function anMp4IsStoredAndServable(): void
+    {
+        $fixture = APP_BASE_PATH . '/modules/Uploads/tests/fixtures/tiny.mp4';
+
+        $this->assertFileExists($fixture, 'The clip fixture ships with the tests.');
+
+        $size = filesize($fixture);
+
+        self::assertIsInt($size);
+        self::assertLessThan(10 * 1024 * 1024, $size, 'The clip is well under the cap.');
+        self::assertSame(
+            'video/mp4',
+            (new \finfo(FILEINFO_MIME_TYPE))->file($fixture),
+            'The fixture is a real clip, not an MP4-named file.',
+        );
+
+        $provider = new LocalStorageProvider();
+        $result = $provider->store([
+            'name' => 'tiny.mp4',
+            'tmp_name' => $fixture,
+            'error' => UPLOAD_ERR_OK,
+            'size' => $size,
+        ]);
+
+        $this->created[] = AppPaths::instance()->storage('uploads/' . $result['path']);
+
+        self::assertSame('video/mp4', $result['mime_type']);
+        self::assertTrue($provider->isAllowed($result['path']), 'The stored clip is servable.');
     }
 
     #[Test]

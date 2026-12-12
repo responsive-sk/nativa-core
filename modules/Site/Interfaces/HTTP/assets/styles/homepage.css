@@ -3,8 +3,8 @@
  * its brand — the orange-red of the site mark, not an accent invented
  * here. Every value is a var with a fallback so a tree without the
  * Boson theme still renders a page rather than bare markup. */
-.site-home{--site-accent:#f93904;--site-brand:#f93904;--site-brand-deep:#972203;--site-btn:#260c04;--site-muted:color-mix(in srgb,currentColor 60%,transparent);--site-line:color-mix(in srgb,currentColor 9%,transparent);--site-line-strong:color-mix(in srgb,currentColor 16%,transparent);--site-surface:color-mix(in srgb,currentColor 4%,transparent);--site-display:var(--bo-font-title,"Roboto Condensed","Segoe UI",Roboto,sans-serif);--site-mono:var(--bo-font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);--site-gap:6rem;font-size:1.0625rem;line-height:1.7;color:inherit}
-.site-wrap{width:90vw;max-width:90rem;margin:0 auto}
+.site-home{--site-accent:#f93904;--site-brand:#f93904;--site-brand-deep:#972203;--site-btn:#260c04;--site-muted:color-mix(in srgb,currentColor 60%,transparent);--site-line:color-mix(in srgb,currentColor 9%,transparent);--site-line-strong:color-mix(in srgb,currentColor 16%,transparent);--site-surface:color-mix(in srgb,currentColor 4%,transparent);--site-display:var(--theme-font-title,"Roboto Condensed","Segoe UI",Roboto,sans-serif);--site-mono:var(--theme-font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);--site-gap:6rem;font-size:1.0625rem;line-height:1.7;color:inherit}
+.site-wrap{width:min(90vw,100%);max-width:90rem;margin:0 auto}
 /* Zero-specificity resets: a plain `.site-home h3` would out-weigh the
  * component's own class and silently undo its letter-spacing. */
 .site-home :where(h1,h2,h3){font-family:var(--site-display);font-weight:600;line-height:1.05;letter-spacing:-.01em;margin:0;text-wrap:balance}
@@ -50,7 +50,7 @@
 .site-orb__dot--inner{background:var(--site-brand);box-shadow:0 0 4px color-mix(in srgb,var(--site-brand) 55%,transparent)}
 /* A section heading: `// label`, one title, an optional lead beside it. */
 .site-section{margin:0}
-.site-head{width:90vw;max-width:90rem;margin:var(--site-gap) auto 2.75rem;display:grid;grid-template-columns:3fr 2fr;column-gap:3rem;row-gap:1.25rem;align-items:end}
+.site-head{width:min(90vw,100%);max-width:90rem;margin:var(--site-gap) auto 2.75rem;display:grid;grid-template-columns:3fr 2fr;column-gap:3rem;row-gap:1.25rem;align-items:end}
 .site-head__label{grid-column:1;font-family:var(--site-mono);font-size:.72rem;letter-spacing:.2em;text-transform:uppercase;color:var(--site-muted)}
 .site-head__label::before{content:"// ";color:var(--site-brand)}
 .site-head__title{grid-column:1;font-size:clamp(2rem,4.8vw,3.75rem);line-height:1.02}
@@ -73,12 +73,12 @@
 .site-card__mark{width:1.15rem;height:1.15rem;background-image:radial-gradient(circle,var(--site-brand) 1.5px,transparent 2px);background-size:6px 6px}
 .site-card__title{font-size:1.15rem;letter-spacing:.08em;text-transform:uppercase;line-height:1.25}
 .site-card__text{font-size:.95rem;color:var(--site-muted)}
-.site-section__more{width:90vw;max-width:90rem;margin:2.5rem auto 0;font-family:var(--site-display);font-size:.82rem;letter-spacing:.14em;text-transform:uppercase}
+.site-section__more{width:min(90vw,100%);max-width:90rem;margin:2.5rem auto 0;font-family:var(--site-display);font-size:.82rem;letter-spacing:.14em;text-transform:uppercase}
 .site-section__more a{color:var(--site-brand);border-bottom:1px solid color-mix(in srgb,var(--site-brand) 45%,transparent);padding-bottom:.15rem}
-.site-section__fact{width:90vw;max-width:52rem;margin:2.5rem auto 0;padding-top:1.5rem;border-top:1px solid var(--site-line);font-size:.9rem;color:var(--site-muted)}
+.site-section__fact{width:min(90vw,100%);max-width:52rem;margin:2.5rem auto 0;padding-top:1.5rem;border-top:1px solid var(--site-line);font-size:.9rem;color:var(--site-muted)}
 /* The stack: a hairline frame around the drawing, then the tree as a
  * ruled band — the same shape the sections above use. */
-.site-diagram{width:90vw;max-width:90rem;margin:0 auto 2.75rem;padding:1.5rem;border:1px solid var(--site-line);background:var(--site-surface);min-height:16rem;overflow-x:auto}
+.site-diagram{width:min(90vw,100%);max-width:90rem;margin:0 auto 2.75rem;padding:1.5rem;border:1px solid var(--site-line);background:var(--site-surface);min-height:16rem;overflow-x:auto}
 .site-diagram__caption{margin:0 0 1rem;font-family:var(--site-mono);font-size:.7rem;letter-spacing:.16em;text-transform:uppercase;color:var(--site-muted)}
 .site-diagram svg{display:block;max-width:100%;height:auto;margin:0 auto}
 .site-stack__group{display:flex;flex-direction:column;gap:1.25rem;padding:2.75rem 2rem}
@@ -92,6 +92,13 @@
 .site-stack__item-title{display:block;font-size:.95rem;font-weight:600}
 .site-stack__link{color:inherit;border-bottom:1px solid color-mix(in srgb,var(--site-brand) 45%,transparent)}
 .site-stack__link:hover{color:var(--site-brand)}
+/* The boundaries: one chip per edge, the same pair the figure draws. The
+ * row does not wait for the bundle, so a reader without Mermaid still gets
+ * the claim, and the pair is resolved through the same group map. */
+.site-stack__edges{display:flex;flex-wrap:wrap;gap:.5rem .75rem;width:min(90vw,100%);max-width:90rem;margin:2.5rem auto 0;padding:0;list-style:none;font-family:var(--site-mono);font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--site-muted)}
+.site-stack__edge{display:inline-flex;align-items:center;gap:.5rem;border:1px solid var(--site-line);padding:.45rem .75rem}
+.site-stack__edge-arrow{color:var(--site-brand)}
+.site-stack__edge-label{color:var(--site-brand);border-left:1px solid var(--site-line);padding-left:.6rem}
 /* Buttons: the theme's 56 px control, uppercase on the display face. */
 .site-button{display:inline-flex;align-items:center;justify-content:center;height:3.5rem;padding:0 2rem;border:0;font-family:var(--site-display);font-size:.875rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--site-muted);transition:background .15s,color .15s}
 .site-button:hover{background:var(--site-surface);color:inherit}

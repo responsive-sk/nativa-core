@@ -10,7 +10,7 @@ use Modules\Core\Infrastructure\Http\Request;
 use Modules\Core\Infrastructure\Http\Response;
 use Modules\Core\Interfaces\HTTP\Attributes\Route;
 use Modules\Core\Interfaces\HTTP\ResolvesRouteUrls;
-use Modules\Media\Interfaces\HTTP\MediaFolderResponses;
+use Modules\Media\Interfaces\HTTP\MediaWriteResponses;
 use Modules\Media\Interfaces\HTTP\MediaServices;
 
 /**
@@ -40,7 +40,12 @@ final class MediaFolderRenameAction
         $result = MediaServices::folders()->rename($from, $to);
 
         if (!$result->ok) {
-            return MediaFolderResponses::refusal($this->router(), $request, $result->error(), $from);
+            return MediaWriteResponses::refusal(
+                $request,
+                $result->error(),
+                $this->url('media.index'),
+                ['folder' => $from],
+            );
         }
 
         $folders = $result->context['folders'];
@@ -62,11 +67,11 @@ final class MediaFolderRenameAction
             $request->getClientIp(),
         );
 
-        return MediaFolderResponses::success(
-            $this->router(),
+        return MediaWriteResponses::success(
             $request,
-            sprintf('Renamed to %s — %d folder(s), %d file(s).', $to, $folders, $assets),
-            $to,
+            sprintf('Renamed to %s: %d folder(s), %d file(s).', $to, $folders, $assets),
+            $this->url('media.index'),
+            ['folder' => $to],
         );
     }
 }

@@ -103,6 +103,7 @@ for module in "${THEMES[@]}"; do
         missing=$((missing + 1))
         echo "FAIL theme=$key — the manifest carries no entry (isEntry), so nothing would be loaded." >&2
     fi
+
 done
 
 if [ "$missing" -gt 0 ]; then

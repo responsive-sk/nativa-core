@@ -6,7 +6,9 @@ namespace Modules\Settings\Tests;
 
 use Modules\Core\Interfaces\CLI\CliOutput;
 use Modules\Database\Infrastructure\Persistence\PdoConnection;
-use Themes\ThemeResolver;
+use Modules\Core\Interfaces\HTTP\ThemeResolver;
+use Modules\Settings\Application\Mail\MailConfiguration;
+use Modules\Settings\Application\Mail\MailTransport;
 use Modules\Settings\Infrastructure\Persistence\Migrations\SettingsDatabaseMigrator;
 use Modules\Settings\Infrastructure\Persistence\Statement;
 use Modules\Settings\Interfaces\CLI\Command\ApplyDeploymentProfileCommand;
@@ -198,6 +200,29 @@ final class ApplyDeploymentProfileCommandTest extends TestCase
         $this->assertSame(ThemeResolver::KERNEL_THEME, $this->setting(ThemeResolver::THEME_SETTING)['setting_value']);
     }
 
+    #[Test]
+    public function aProfileCanNameTheMailKeysAndResolveToSendmail(): void
+    {
+        $path = $this->profileOf([
+            MailConfiguration::KEY_TRANSPORT => MailTransport::Sendmail->value,
+            MailConfiguration::KEY_FROM      => 'no-reply@profile.example',
+            'admin_email'                    => 'organizer@profile.example',
+        ]);
+        $recorder = $this->recorder();
+
+        $exit = (new ApplyDeploymentProfileCommand($this->db()))->run(['settings:profile', $path], $recorder);
+
+        $this->assertSame(0, $exit, $recorder->text());
+        $this->assertSame(MailTransport::Sendmail->value, $this->setting(MailConfiguration::KEY_TRANSPORT)['setting_value']);
+        $this->assertSame('no-reply@profile.example', $this->setting(MailConfiguration::KEY_FROM)['setting_value']);
+        $this->assertSame('organizer@profile.example', $this->setting('admin_email')['setting_value']);
+
+        $configuration = MailConfiguration::fromStored($this->storedSettings());
+
+        $this->assertSame(MailTransport::Sendmail, $configuration->resolved);
+        $this->assertSame('no-reply@profile.example', $configuration->from);
+    }
+
     /**
      * A `boolean` row is read as a boolean, so the profile may say `true`; the
      * stored value is still the '1'/'0' the row's own readers compare against.
@@ -265,6 +290,24 @@ final class ApplyDeploymentProfileCommandTest extends TestCase
         $row = $statement->fetch();
 
         return false === $row ? null : $row;
+    }
+
+    /**
+     * Every stored setting, keyed the way `MailConfiguration::fromStored()`
+     * reads it.
+     *
+     * @return array<string, string>
+     */
+    private function storedSettings(): array
+    {
+        $stored = [];
+        $rows = $this->pdo->query('SELECT setting_key, setting_value FROM settings')->fetchAll(PDO::FETCH_ASSOC);
+
+        foreach ($rows as $row) {
+            $stored[(string) $row['setting_key']] = (string) $row['setting_value'];
+        }
+
+        return $stored;
     }
 
     /**

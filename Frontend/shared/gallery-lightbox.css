@@ -1,0 +1,132 @@
+/*
+ * gallery-lightbox.css: the shared overlay for `[data-gallery]` blocks.
+ *
+ * Every theme imports this file beside `gallery-lightbox.ts`, so a gallery
+ * looks the same until a theme overrides one of the `--ngl-*` variables. The
+ * overlay itself is a plain fixed layer rather than a native dialog because
+ * the markup is server-rendered and the lightbox is an enhancement.
+ */
+
+/*
+ * A standalone content image is an anchor with `data-lightbox-link`, so the
+ * no-JS fallback already opens the file. The cursor is what tells a reader the
+ * click zooms instead of leaving the page.
+ */
+a[data-lightbox-link] {
+    display: inline-block;
+    cursor: zoom-in;
+}
+
+.ngl-lightbox {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--ngl-overlay, rgba(0, 0, 0, .92));
+}
+
+.ngl-lightbox[hidden] {
+    display: none;
+}
+
+.ngl-lightbox__figure {
+    margin: 0;
+    max-width: 92%;
+    max-height: 92%;
+    text-align: center;
+}
+
+.ngl-lightbox__image {
+    display: block;
+    box-sizing: border-box;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 80vh;
+    margin: 0 auto;
+    border: 1px solid var(--ngl-border, #1b1b1b);
+}
+
+.ngl-lightbox__caption {
+    margin: 10px 0 0 0;
+    padding: 0;
+    color: var(--ngl-caption, #e8e5df);
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+.ngl-lightbox__close,
+.ngl-lightbox__nav {
+    position: absolute;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 12px;
+    border: 0;
+    background: none;
+    color: var(--ngl-control, #ffffff);
+    font-family: Georgia, serif;
+    line-height: 1;
+    cursor: pointer;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .8);
+}
+
+.ngl-lightbox__close {
+    top: 8px;
+    right: 10px;
+    font-size: 42px;
+}
+
+.ngl-lightbox__nav {
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 56px;
+}
+
+.ngl-lightbox__nav--prev {
+    left: 6px;
+}
+
+.ngl-lightbox__nav--next {
+    right: 6px;
+}
+
+.ngl-lightbox__close:hover,
+.ngl-lightbox__nav:hover {
+    color: var(--ngl-accent, #74c2e1);
+}
+
+.ngl-lightbox__close:focus,
+.ngl-lightbox__nav:focus {
+    outline: 2px solid var(--ngl-accent, #74c2e1);
+    outline-offset: 3px;
+}
+
+body.ngl-lightbox-open {
+    overflow: hidden;
+}
+
+@media (max-width: 640px) {
+    .ngl-lightbox__close {
+        top: 2px;
+        right: 6px;
+        font-size: 36px;
+    }
+
+    .ngl-lightbox__nav {
+        font-size: 44px;
+    }
+
+    .ngl-lightbox__caption {
+        font-size: 13px;
+    }
+}

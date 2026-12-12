@@ -49,6 +49,36 @@
             "source": "modules/ContentLocale",
             "requires": []
         },
+        "Events": {
+            "source": "modules/Events",
+            "requires": [
+                "Audit",
+                "Cardboard",
+                "ContentLocale",
+                "Locales",
+                "Markdown",
+                "Navigation",
+                "PageCache",
+                "Security",
+                "Settings",
+                "Users"
+            ]
+        },
+        "Glossary": {
+            "source": "modules/Glossary",
+            "requires": [
+                "Cardboard",
+                "ContentLocale",
+                "Locales",
+                "Markdown"
+            ]
+        },
+        "Iskra": {
+            "source": "modules/Themes/Iskra",
+            "requires": [
+                "ContentLocale"
+            ]
+        },
         "Locales": {
             "source": "modules/Locales",
             "requires": [
@@ -69,6 +99,7 @@
             "requires": [
                 "Audit",
                 "Cardboard",
+                "Markdown",
                 "PageCache",
                 "Uploads"
             ]
@@ -79,6 +110,10 @@
                 "ContentLocale"
             ]
         },
+        "Nativella": {
+            "source": "modules/Nativella",
+            "requires": []
+        },
         "Navigation": {
             "source": "modules/Navigation",
             "requires": []
@@ -87,6 +122,12 @@
             "source": "modules/Notifications",
             "requires": [
                 "Navigation"
+            ]
+        },
+        "Ohniva": {
+            "source": "modules/Themes/Ohniva",
+            "requires": [
+                "ContentLocale"
             ]
         },
         "Outbox": {
@@ -105,6 +146,16 @@
         "Pagination": {
             "source": "modules/Pagination",
             "requires": []
+        },
+        "Presentations": {
+            "source": "modules/Presentations",
+            "requires": [
+                "Cardboard",
+                "ContentLocale",
+                "Markdown",
+                "Media",
+                "PageCache"
+            ]
         },
         "Queue": {
             "source": "modules/Queue",
@@ -126,12 +177,16 @@
         },
         "Settings": {
             "source": "modules/Settings",
-            "requires": []
+            "requires": [
+                "Markdown",
+                "Navigation"
+            ]
         },
         "Site": {
             "source": "modules/Site",
             "requires": [
-                "ContentLocale"
+                "ContentLocale",
+                "PageCache"
             ]
         },
         "Uploads": {

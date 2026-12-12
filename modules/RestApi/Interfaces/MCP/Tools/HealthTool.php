@@ -43,7 +43,7 @@ final class HealthTool extends AbstractTool
             $specs = RestApiServices::repository()->all();
         } catch (\PDOException $exception) {
             return ToolResult::error(
-                'restapi.db is not readable. Run `php bin/cms migrate` to create its tables.',
+                'restapi.db is not readable. Run `php bin/nativa migrate` to create its tables.',
                 ['reason' => $exception->getMessage()],
             );
         }

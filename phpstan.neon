@@ -11,30 +11,31 @@ parameters:
     paths:
         - src/Modules/Core
         - src/Modules/Database
-        # The kernel's module tooling: committed kernel code bin/cms ships,
+        # The kernel's module tooling: committed kernel code bin/nativa ships,
         # so level 9 must keep covering it — excluding it would silently
         # drop 26 KB of shipped code from the gate.
         - src/Modules/Tooling
-        - src/Discovery
-        - src/Seo
-        - src/Shell
-        - src/Themes
-        - src/View
         - src/composition.php
         - src/http.php
         - public/index.php
-        - bin/cms
+        - bin/nativa
         - tests/
     # src/init.php defines APP_BASE_PATH and loads the autoloaders, so
     # analysed files resolve runtime constants and class metadata exactly
     # as the application would. `src/composition.php` joins the paths because
     # both delivery entry points call its `wire_module_handlers()`: a function
     # this kernel file owns that nothing analysed is "Class not found" for — the
-    # error would name the CALLER (src/http.php, bin/cms), never the file that
+    # error would name the CALLER (src/http.php, bin/nativa), never the file that
     # has to be added here.
     bootstrapFiles:
         - src/init.php
     reportUnmatchedIgnoredErrors: false
     ignoreErrors:
+        # A trait in tests/Support whose users are module tests is invisible to
+        # this scope by design: `modules/` is the catalogue and is not analysed
+        # here, so the only evidence of a use lives outside paths. The trait is
+        # still type-checked when phpstan meets it; only the usage count is
+        # blind. Listing specific traits keeps a genuinely dead one visible.
+        - '#Trait Tests\\Support\\AuditDatabase is used zero times#'
         # MiddlewareRegistry::scanFile() uses array &$found by-ref pattern
         - '#Method Modules\\Core\\Interfaces\\HTTP\\Middleware\\MiddlewareRegistry::scanFile\(\) has parameter \$found with no value type specified in iterable type array\.#'

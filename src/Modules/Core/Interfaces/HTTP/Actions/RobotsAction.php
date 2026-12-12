@@ -28,6 +28,13 @@ use Modules\Core\Interfaces\HTTP\Router;
  * The response is cacheable for one hour so a shared cache can answer the
  * repeated crawler reads. The first request still enters PHP; the header is
  * not a server-side cache and does not make the file a render dependency.
+ *
+ * The agent pointer rides in a comment, not a directive. RFC 9309 has no
+ * extension point for a policy file, so a parser that meets a line it does not
+ * know reports the whole file as invalid: `Agentmap:` cost this site a
+ * crawling error in Google's checker while telling no crawler anything, since
+ * none of them read it. A comment is the one line every parser skips, and a
+ * reader that looks for the manifest still finds the absolute URL.
  */
 #[Route(path: '/robots.txt', method: 'GET', name: 'robots')]
 final readonly class RobotsAction
@@ -54,9 +61,11 @@ final readonly class RobotsAction
             . 'Allow: /favicon.svg' . "\n"
             . 'Allow: /apple-touch-icon.png' . "\n"
             . 'Allow: /robots.txt' . "\n"
+            . 'Allow: ' . DiscoveryManifestAction::FALLBACK_PATH . "\n"
             . 'Allow: /sitemap.xml' . "\n"
             . (null === $this->router || $this->router->hasPath('/llms.txt') ? 'Allow: /llms.txt' . "\n" : '')
             . "\n"
+            . '# Agentmap: ' . $request->absoluteUrl(DiscoveryManifestAction::FALLBACK_PATH) . "\n"
             . 'Sitemap: ' . $request->absoluteUrl('/sitemap.xml') . "\n";
 
         $response = new Response($content);

@@ -4,13 +4,14 @@ declare(strict_types = 1);
 
 namespace Modules\Themes\Nativa\Tests;
 
-use Shell\ShellNavItem;
+use Modules\Core\Domain\AgentSearchTool;
+use Modules\Core\Domain\ShellNavItem;
 use Modules\Core\Infrastructure\Http\Request;
 use Modules\Core\Infrastructure\Paths\AppPaths;
-use Themes\FrontendLayout;
-use Shell\PageContext;
-use Shell\ShellContext;
-use Themes\ThemeKernel;
+use Modules\Core\Interfaces\HTTP\FrontendLayout;
+use Modules\Core\Interfaces\HTTP\PageContext;
+use Modules\Core\Interfaces\HTTP\ShellContext;
+use Modules\Core\Interfaces\HTTP\ThemeKernel;
 use Modules\Themes\Nativa\Theme\NativaTheme;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -55,13 +56,35 @@ final class NativaThemeTest extends TestCase
         $this->assertSame('na', $theme->prefix());
     }
 
+    /**
+     * Three sheets, and the two after the first are not hand-written copies.
+     *
+     * `nativa.css` is the written design; `nativa-form.css` and
+     * `nativa-comments.css` are generated from the starter because the Forms
+     * and Comments modules build their classes from the active prefix. Adding
+     * a fourth file here would be the defect this assertion exists to catch: a
+     * stylesheet nobody generates and nobody edits, riding every page.
+     */
     #[Test]
-    public function theDeclaredStylesheetExistsAndIsTheOnlyAsset(): void
+    public function theDeclaredStylesheetsExistAndTheGeneratedBlocksRideAlong(): void
     {
         $theme = new NativaTheme();
+        $files = $theme->criticalCss();
 
-        $this->assertCount(1, $theme->criticalCss(), 'The theme is one stylesheet by design: no build, no second file.');
-        $this->assertFileExists(AppPaths::instance()->moduleFile($theme->criticalCss()[0]));
+        $this->assertSame(
+            [
+                'Modules/Nativa/assets/critical/nativa.css',
+                'Modules/Nativa/assets/critical/nativa-form.css',
+                'Modules/Nativa/assets/critical/nativa-comments.css',
+                'Modules/Nativa/assets/critical/nativa-questions.css',
+            ],
+            $files,
+            'The sheet a person edits comes first, the generated blocks after it.',
+        );
+
+        foreach ($files as $file) {
+            $this->assertFileExists(AppPaths::instance()->moduleFile($file), $file . ' is declared and missing.');
+        }
     }
 
     #[Test]
@@ -129,6 +152,26 @@ final class NativaThemeTest extends TestCase
         $this->assertStringContainsString('Nothing published yet.', $html, 'An empty corpus renders the empty state, not a bare heading.');
     }
 
+    /**
+     * WebMCP's declarative API reads the tool off the form, and a half
+     * annotation registers nothing. The name and the copy come from
+     * `AgentSearchTool`, so every shipped theme announces the same capability.
+     */
+    #[Test]
+    public function theBlogSearchIsAWebMcpTool(): void
+    {
+        $html = (new NativaTheme())->blogIndex(PageContext::forBlogIndex(
+            Request::create('GET', '/blog'),
+            self::THEME,
+            'sk',
+            [],
+        ));
+
+        $this->assertStringContainsString('toolname="' . AgentSearchTool::NAME . '"', $html);
+        $this->assertStringContainsString('tooldescription="' . AgentSearchTool::DESCRIPTION . '"', $html);
+        $this->assertStringContainsString('toolparamdescription="' . AgentSearchTool::QUERY_DESCRIPTION . '"', $html);
+    }
+
     #[Test]
     public function theSearchEchoesTheQueryEscaped(): void
     {
@@ -167,6 +210,37 @@ final class NativaThemeTest extends TestCase
         $this->assertStringContainsString('Title &lt;script&gt;', $html);
         $this->assertStringContainsString('data-heading="first"', $html);
         $this->assertStringContainsString('class="na-toc"', $html);
+    }
+
+    /**
+     * The cover is an anchor, not a bare image: `data-lightbox-link` is the
+     * shared lightbox's opt-in, and the theme ships no second implementation.
+     */
+    #[Test]
+    public function theArticleCoverOpensThroughTheSharedLightbox(): void
+    {
+        $html = (new NativaTheme())->blogArticle(PageContext::forBlogArticle(
+            Request::create('GET', '/blog/a'),
+            self::THEME,
+            'sk',
+            'a',
+            'Title',
+            '<p>Body</p>',
+            '',
+            '',
+            '',
+            '/uploads/cover.jpg',
+            [],
+            [],
+            coverAlt: 'Alt & text',
+        ));
+
+        $this->assertStringContainsString(
+            '<a data-lightbox-link href="/uploads/cover.jpg"><img class="na-article__cover"'
+            . ' src="/uploads/cover.jpg" alt="Alt &amp; text"></a>',
+            $html,
+        );
+        $this->assertSame(1, substr_count($html, 'data-lightbox-link'));
     }
 
     #[Test]

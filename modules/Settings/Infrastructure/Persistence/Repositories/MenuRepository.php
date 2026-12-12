@@ -25,6 +25,7 @@ final readonly class MenuRepository
      * @return list<array{
      *     id: string,
      *     label: string,
+     *     label_key: string,
      *     href: string,
      *     parent_item_id: ?string,
      *     sort_order: string,
@@ -58,6 +59,7 @@ final readonly class MenuRepository
             $normalized[] = [
                 'id'             => (string) ($row['id'] ?? ''),
                 'label'          => (string) ($row['label'] ?? ''),
+                'label_key'      => (string) ($row['label_key'] ?? ''),
                 'href'           => (string) ($row['href'] ?? ''),
                 'parent_item_id' => null === $row['parent_item_id'] ? null : (string) $row['parent_item_id'],
                 'sort_order'     => (string) ($row['sort_order'] ?? '0'),
@@ -84,6 +86,11 @@ final readonly class MenuRepository
 
     /**
      * Create a menu item.
+     *
+     * `$labelKey` is optional: the seeded rows carry one (`nav.home`) so the
+     * shell can render them in the request's locale, and a row the operator
+     * types can carry one too. Its label stays the floor when the key has no
+     * translation, and an empty key keeps the wording exactly as typed.
      */
     public function create(
         string $label,
@@ -94,26 +101,43 @@ final readonly class MenuRepository
         bool $external = false,
         ?string $target = null,
         string $icon = '',
+        string $labelKey = '',
     ): string {
         $id = bin2hex(random_bytes(16));
 
         Statement::prepare(
             $this->connection,
-            'INSERT INTO menu_items (id, label, href, parent_item_id, sort_order, location, external, target, icon, is_active, created_at, updated_at)
-             VALUES (:id, :label, :href, :parent, :sort, :loc, :ext, :target, :icon, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)',
+            'INSERT INTO menu_items (id, label, label_key, href, parent_item_id, sort_order, location, external, target, icon, is_active, created_at, updated_at)
+             VALUES (:id, :label, :label_key, :href, :parent, :sort, :loc, :ext, :target, :icon, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)',
         )->execute([
-            ':id'     => $id,
-            ':label'  => $label,
-            ':href'   => $href,
-            ':parent' => $parentItemId,
-            ':sort'   => $sortOrder,
-            ':loc'    => $location,
-            ':ext'    => $external ? 1 : 0,
-            ':target' => $target,
-            ':icon'   => $icon,
+            ':id'        => $id,
+            ':label'     => $label,
+            ':label_key' => $labelKey,
+            ':href'      => $href,
+            ':parent'    => $parentItemId,
+            ':sort'      => $sortOrder,
+            ':loc'       => $location,
+            ':ext'       => $external ? 1 : 0,
+            ':target'    => $target,
+            ':icon'      => $icon,
         ]);
 
         return $id;
+    }
+
+    /**
+     * Replace the translation key of a menu item.
+     *
+     * The add form can set a key, and this is the half that lets an existing
+     * row change or clear one. An empty key is stored as empty, which puts the
+     * row back on the label exactly as typed.
+     */
+    public function updateLabelKey(string $id, string $labelKey): void
+    {
+        Statement::prepare(
+            $this->connection,
+            'UPDATE menu_items SET label_key = :key, updated_at = CURRENT_TIMESTAMP WHERE id = :id',
+        )->execute([':id' => $id, ':key' => $labelKey]);
     }
 
     /**

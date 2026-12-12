@@ -24,7 +24,7 @@ namespace Modules\Outbox\Domain;
  * transactional outbox — `outbox.db` is a third separate file. What it gives is
  * at-least-once delivery plus an idempotent handler, so the record survives a
  * crash and is written when the queue next drains (end of request, or
- * `bin/cms outbox:process`). Anything stronger would be a false promise.
+ * `bin/nativa outbox:process`). Anything stronger would be a false promise.
  *
  * @internal
  *

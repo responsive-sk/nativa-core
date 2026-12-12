@@ -89,7 +89,7 @@ final readonly class BlogMetric implements MetricContract
             Card::make('articles', 'Articles', $total)
                 ->withChart($donut)
                 ->withTrend($trend)
-                ->withSubtitle('published in ' . $period->label() . ' — ' . $articleSk . ' SK · ' . $articleEn . ' EN')
+                ->withSubtitle('published in ' . $period->label() . ' · ' . $articleSk . ' SK · ' . $articleEn . ' EN')
                 ->withActions(
                     CardLink::make('List', '/mark/articles'),
                     CardLink::make('New', '/mark/articles/create'),

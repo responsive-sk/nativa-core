@@ -19,12 +19,12 @@ use Modules\Database\Infrastructure\Persistence\SqlDialect;
  * gone" without parsing every document.
  *
  * Every statement is idempotent (`CREATE TABLE IF NOT EXISTS`), so
- * `bin/cms migrate` may run it on every boot, and `module:remove RestApi`
+ * `bin/nativa migrate` may run it on every boot, and `module:remove RestApi`
  * leaves the data behind as the catalogue promises.
  *
  * The file was `restadmin.db` until the vocabulary round, so this is also the
  * upgrade step: `adoptLegacyDatabase()` copies the rows once and retires the
- * old file. It belongs here because `bin/cms migrate` is what a deployment runs
+ * old file. It belongs here because `bin/nativa migrate` is what a deployment runs
  * before the panel exists, and because the migrator is the one place that
  * already holds a connection to the new file.
  *

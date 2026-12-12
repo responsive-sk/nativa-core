@@ -5,8 +5,8 @@ declare(strict_types = 1);
 namespace Modules\Media\Interfaces\HTTP\Actions;
 
 use Modules\Cardboard\Interfaces\HTTP\CardboardLayout;
-use View\InlineJs;
-use View\ViewRenderer;
+use Modules\Core\Application\Services\View\InlineJs;
+use Modules\Core\Application\Services\View\ViewRenderer;
 use Modules\Core\Infrastructure\Env;
 use Modules\Core\Infrastructure\Http\Request;
 use Modules\Core\Infrastructure\Http\Response;
@@ -14,6 +14,7 @@ use Modules\Core\Interfaces\HTTP\ResolvesRouteUrls;
 use Modules\Core\Interfaces\HTTP\Attributes\Route;
 use Modules\Media\Application\Services\MediaService;
 use Modules\Media\Domain\Model\MediaAsset;
+use Modules\Media\Interfaces\HTTP\MediaWriteResponses;
 use Modules\Media\Interfaces\HTTP\MediaIcons;
 use Modules\Media\Interfaces\HTTP\MediaServices;
 
@@ -88,7 +89,7 @@ final class MediaIndexAction
 
         return Response::html(CardboardLayout::render(
             'Media',
-            $content . $selectAllScript . $this->toast($request),
+            $content . $selectAllScript . MediaWriteResponses::toast($request),
             'media',
             $actions,
         router: $this->router()));
@@ -110,7 +111,48 @@ final class MediaIndexAction
             $cells .= $this->renderCell($asset);
         }
 
-        return ViewRenderer::render('Modules/Media/Interfaces/HTTP/templates/select-all-script.phtml', ['url' => $this->urlBuilder(), 'cells' => $cells, 'csrf' => $csrf, 'iconDelete' => $iconDelete]);
+        return ViewRenderer::render('Modules/Media/Interfaces/HTTP/templates/select-all-script.phtml', [
+            'url'            => $this->urlBuilder(),
+            'cells'          => $cells,
+            'csrf'           => $csrf,
+            'iconDelete'     => $iconDelete,
+            'galleryControls' => $this->galleryControls(),
+        ]);
+    }
+
+    /**
+     * The grid's second submit: send the selected ids to an existing gallery.
+     *
+     * It rides the same form as the delete button, so `ids[]`, the CSRF field
+     * and `media-checkbox` stay the only selection mechanism. A button with
+     * `formaction` is what makes the one form answer two routes without a
+     * second listener or a second inline script.
+     *
+     * No gallery yet means a link to create one, not an empty `<select>` that
+     * submits nothing.
+     */
+    private function galleryControls(): string
+    {
+        $galleries = MediaServices::galleries()->all();
+
+        if ([] === $galleries) {
+            return '<a class="m-btn m-btn-sm" href="'
+                . CardboardLayout::e($this->url('media.galleries'))
+                . '">Create a gallery</a>';
+        }
+
+        $options = '<option value="">Add to gallery...</option>';
+
+        foreach ($galleries as $gallery) {
+            $options .= '<option value="' . CardboardLayout::e($gallery->id()) . '">'
+                . CardboardLayout::e($gallery->title()) . '</option>';
+        }
+
+        return '<select name="gallery_id" class="m-input m-input--compact" aria-label="Gallery">'
+            . $options . '</select>'
+            . '<button class="m-btn m-btn-sm" type="submit" formaction="'
+            . CardboardLayout::e($this->url('media.gallery-add'))
+            . '">Add to gallery</button>';
     }
 
     private function renderCell(MediaAsset $asset): string
@@ -292,27 +334,6 @@ final class MediaIndexAction
         $folderSelect = $this->folderSelect($currentFolder, $folders);
 
         return ViewRenderer::render('Modules/Media/Interfaces/HTTP/templates/media-bulkbar.phtml', ['url' => $this->urlBuilder(), 'catSelect' => $catSelect, 'folderSelect' => $folderSelect, 'hiddenFields' => $hiddenFields, 'sortSelect' => $sortSelect, 'sourcePills' => $sourcePills, 'tagLinks' => $tagLinks, 'typeLinks' => $typeLinks]);
-    }
-
-    /**
-     * A folder operation's answer, rendered where it lands.
-     *
-     * The actions redirect here with `?toast=`, and a redirect nobody renders
-     * is a silent no-op: the user would return to the index with no sign the
-     * rename took, which is indistinguishable from a failed save. Same wire
-     * format the users/roles screens use.
-     */
-    private function toast(Request $request): string
-    {
-        $message = $request->query('toast');
-
-        if (!is_string($message) || '' === $message) {
-            return '';
-        }
-
-        $isError = 'error' === $request->query('toast-type');
-
-        return CardboardLayout::toast(urldecode($message), $isError ? 'err' : 'ok');
     }
 
     /**

@@ -6,6 +6,7 @@ namespace Tests\Http;
 
 use Modules\Core\Domain\MarkRoutePolicy;
 use Modules\Core\Infrastructure\Http\Request;
+use Modules\Core\Interfaces\HTTP\Actions\DiscoveryManifestAction;
 use Modules\Core\Interfaces\HTTP\Actions\RobotsAction;
 use Modules\Core\Interfaces\HTTP\Attributes\Route;
 use Modules\Core\Interfaces\HTTP\Router;
@@ -26,6 +27,7 @@ final class RobotsActionTest extends TestCase
             '/favicon.svg',
             '/apple-touch-icon.png',
             '/robots.txt',
+            DiscoveryManifestAction::FALLBACK_PATH,
         ] as $path) {
             self::assertStringContainsString('Allow: ' . $path . "\n", $body);
         }
@@ -43,6 +45,36 @@ final class RobotsActionTest extends TestCase
             "Sitemap: http://responsive.sk/sitemap.xml\n",
             $response->getContent(),
         );
+        self::assertStringContainsString(
+            '# Agentmap: http://responsive.sk' . DiscoveryManifestAction::FALLBACK_PATH . "\n",
+            $response->getContent(),
+            'The crawl policy points an agent at the manifest the shell links, under the name the host serves.',
+        );
+    }
+
+    /**
+     * RFC 9309 has no extension point, so a parser that meets a directive it
+     * does not know reports the whole file as invalid: `Agentmap:` answered
+     * Google's checker with one error and no crawler ever read it. The agent
+     * pointer therefore rides in a comment, which every parser skips.
+     */
+    #[Test]
+    public function itWritesOnlyTheDirectivesTheGrammarDefines(): void
+    {
+        $lines = explode("\n", self::body(new RobotsAction()));
+        self::assertNotEmpty($lines);
+
+        foreach ($lines as $line) {
+            if ('' === trim($line) || str_starts_with(ltrim($line), '#')) {
+                continue;
+            }
+
+            self::assertMatchesRegularExpression(
+                '/^(User-agent|Allow|Disallow|Sitemap): \S/',
+                $line,
+                'A line outside the grammar is an error to the checker: ' . $line,
+            );
+        }
     }
 
     #[Test]
@@ -54,6 +86,24 @@ final class RobotsActionTest extends TestCase
 
         foreach ([MarkRoutePolicy::prefix(), '/debug', '/storage/uploads'] as $path) {
             self::assertStringNotContainsString('Allow: ' . $path . "\n", $body);
+        }
+    }
+
+    #[Test]
+    public function itNamesNoPrivatePathAndAllowsThePublicRoots(): void
+    {
+        $body = self::body(new RobotsAction());
+
+        foreach ([MarkRoutePolicy::prefix(), '/debug', '/storage/uploads', '/login'] as $path) {
+            self::assertStringNotContainsString(
+                $path,
+                $body,
+                'robots.txt must not advertise a private path by naming it: ' . $path,
+            );
+        }
+
+        foreach (['Allow: /$', 'Allow: /sk', 'Allow: /en'] as $line) {
+            self::assertStringContainsString($line, $body);
         }
     }
 

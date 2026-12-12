@@ -15,7 +15,7 @@ use Modules\Queue\Application\Services\HandlerRegistry;
  * wide (handlers register once, the worker and the admin see the same
  * map), and `reset()` keeps tests isolated.
  *
- * `work()` and `exitCode()` are the seam `bin/cms queue:work` drives, shaped
+ * `work()` and `exitCode()` are the seam `bin/nativa queue:work` drives, shaped
  * like `SchedulerServices::run()`: the module owns the semantics and the exit
  * code, the CLI owns the printing, and the tests assert the same contract the
  * command does — so what the suite proves and what the operator runs cannot

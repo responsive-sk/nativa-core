@@ -36,7 +36,7 @@
 #                   observed to pass here.
 #
 # Exit: 0 clean, 1 findings, 2 usage or environment.
-# Dependencies: bash, git, grep, sed, coreutils — the same set `bin/cms` and
+# Dependencies: bash, git, grep, sed, coreutils — the same set `bin/nativa` and
 # the build scripts keep, so the gate runs where `vendor/` may not exist.
 # =============================================================================
 

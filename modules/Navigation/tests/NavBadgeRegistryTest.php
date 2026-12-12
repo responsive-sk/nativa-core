@@ -34,6 +34,15 @@ final class NavBadgeRegistryTest extends TestCase
     }
 
     #[Test]
+    public function aGroupSumsItsVisibleChildren(): void
+    {
+        self::assertSame(5, NavBadgeRegistry::sumBadges([3, null, 2]));
+        self::assertNull(NavBadgeRegistry::sumBadges([]));
+        self::assertNull(NavBadgeRegistry::sumBadges([0, null]));
+        self::assertNull(NavBadgeRegistry::sumBadges([-1]));
+    }
+
+    #[Test]
     public function zeroAndNegativeCountsRenderNothing(): void
     {
         self::assertNull(NavBadgeRegistry::badgeFrom(self::badge(0)));

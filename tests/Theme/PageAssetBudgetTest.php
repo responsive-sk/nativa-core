@@ -4,14 +4,19 @@ declare(strict_types = 1);
 
 namespace Tests\Theme;
 
+use Modules\Core\Application\Services\HomepageSectionRegistry;
+use Modules\Core\Application\Services\HomepageSurfaceRegistry;
+use Modules\Core\Application\Services\ShellContextProviderRegistry;
+use Modules\Core\Domain\Contracts\ThemeModule;
+use Modules\Core\Domain\PageSurface;
+use Modules\Core\Infrastructure\Http\Request;
 use Modules\Core\Infrastructure\Paths\AppPaths;
+use Modules\Core\Interfaces\HTTP\FrontendLayout;
+use Modules\Core\Interfaces\HTTP\PageContext;
+use Modules\Core\Interfaces\HTTP\ThemeRegistry;
+use Modules\Core\Interfaces\HTTP\ThemeResolver;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use Themes\FrontendLayout;
-use Themes\PageSurface;
-use Themes\ThemeModule;
-use Themes\ThemeRegistry;
-use Themes\ThemeResolver;
 
 /**
  * PageAssetBudgetTest — a page carries its own surface's assets, and no more.
@@ -21,6 +26,10 @@ use Themes\ThemeResolver;
  * in cascade order, and compares that string with the bytes inside the
  * document's `<style>` block. A test that asked `FrontendLayout` what it was
  * about to inline would agree with any bug the layout had.
+ *
+ * The same pass sums the inline `<script>` bodies, so the kernel's pre-paint
+ * restore and the shared toggle sit under a ceiling too, instead of being the
+ * one kind of page byte no number covered.
  *
  * Which themes narrow is a declaration, and the declaration lives in
  * `config/page-budget.json`: a surface row equal to the theme's `page` row says
@@ -45,7 +54,7 @@ final class PageAssetBudgetTest extends TestCase
     protected function setUp(): void
     {
         if ([] === self::themes()) {
-            $this->markTestSkipped('No theme module is installed — run `php bin/cms module:add Themes` and the theme slice.');
+            $this->markTestSkipped('No theme module is installed — run `php bin/nativa module:add Themes` and the theme slice.');
         }
 
         // The kernel theme is always discovered (it is the fallback), but it ships
@@ -241,7 +250,7 @@ final class PageAssetBudgetTest extends TestCase
 
         foreach (self::themes() as $name) {
             foreach (PageSurface::all() as $surface) {
-                if (!isset($budgets[$name][$surface]['css'], $budgets[$name][$surface]['js'])) {
+                if (!isset($budgets[$name][$surface]['css'], $budgets[$name][$surface]['js'], $budgets[$name][$surface]['inlineJs'])) {
                     $missing[] = $name . '.' . $surface;
                 }
             }
@@ -270,6 +279,7 @@ final class PageAssetBudgetTest extends TestCase
             foreach (PageSurface::all() as $surface) {
                 $html = FrontendLayout::render('Test', '<p>x</p>', theme: $name, surface: $surface);
                 $css = strlen($this->inlinedCss($html));
+                $inlineJs = strlen($this->inlinedScripts($html));
                 $js = 0;
 
                 foreach ($this->taggedScripts($html) as $url) {
@@ -281,6 +291,7 @@ final class PageAssetBudgetTest extends TestCase
 
                 $ceilingCss = $budgets[$name][$surface]['css'];
                 $ceilingJs = $budgets[$name][$surface]['js'];
+                $ceilingInlineJs = $budgets[$name][$surface]['inlineJs'];
 
                 if ($css > $ceilingCss) {
                     $over[] = sprintf('%s.%s CSS %d > %d', $name, $surface, $css, $ceilingCss);
@@ -288,6 +299,10 @@ final class PageAssetBudgetTest extends TestCase
 
                 if ($js > $ceilingJs) {
                     $over[] = sprintf('%s.%s JS %d > %d', $name, $surface, $js, $ceilingJs);
+                }
+
+                if ($inlineJs > $ceilingInlineJs) {
+                    $over[] = sprintf('%s.%s inline JS %d > %d', $name, $surface, $inlineJs, $ceilingInlineJs);
                 }
             }
         }
@@ -300,6 +315,77 @@ final class PageAssetBudgetTest extends TestCase
             [],
             $over,
             'A page carries more bytes than its recorded ceiling. Move the rules to the surface that reads them, or record the growth in config/page-budget.json as a decision: '
+            . implode('; ', $over),
+        );
+    }
+
+    /**
+     * The module-owned landing inlines its own scripts, budgeted apart.
+     *
+     * The shell rows measure a test page: the pre-paint restore and the shared
+     * toggle. A module owns the landing body and may inline a behaviour there,
+     * and those bytes belong to the real `/`, so only the homepage surface can
+     * answer them. A tree with no module owning `/` skips, and so does a tree
+     * whose landing carries no script, because a deck with one slide has no
+     * rotation to meter.
+     */
+    #[Test]
+    public function theLandingInlineScriptsStayUnderTheirCeiling(): void
+    {
+        HomepageSurfaceRegistry::reset();
+        HomepageSectionRegistry::reset();
+
+        $surface = HomepageSurfaceRegistry::first();
+
+        if (null === $surface) {
+            $this->markTestSkipped('No module owns the landing — the kernel renders its own home, so there is no module script to meter.');
+        }
+
+        $locale = ShellContextProviderRegistry::activeLocale()
+            ?? ShellContextProviderRegistry::defaultLocale();
+
+        if (null === $locale) {
+            $this->markTestSkipped('No locale is configured, so the landing cannot be rendered to meter it.');
+        }
+
+        $budgets = $this->budgets();
+        $measured = 0;
+        $over = [];
+
+        foreach (self::themes() as $name) {
+            if (!$this->hasBuild($name) || !isset($budgets[$name])) {
+                continue;
+            }
+
+            $home = $surface->homepage(PageContext::forHomepage(Request::create('GET', '/'), $name, $locale));
+            $inlineJs = strlen($this->inlinedScripts($home->content));
+
+            if (0 === $inlineJs) {
+                continue;
+            }
+
+            $ceiling = $budgets[$name]['landing']['inlineJs'] ?? null;
+            $measured++;
+
+            if (!is_int($ceiling)) {
+                $over[] = sprintf('%s has no landing ceiling', $name);
+
+                continue;
+            }
+
+            if ($inlineJs > $ceiling) {
+                $over[] = sprintf('%s landing inline JS %d > %d', $name, $inlineJs, $ceiling);
+            }
+        }
+
+        if (0 === $measured) {
+            $this->markTestSkipped('No landing inlines a module script — publish a deck with more than one slide before the landing can be metered.');
+        }
+
+        $this->assertSame(
+            [],
+            $over,
+            'The landing carries more inline script bytes than its recorded ceiling. Move the behaviour to a bundle, or record the growth in config/page-budget.json as a decision: '
             . implode('; ', $over),
         );
     }
@@ -370,8 +456,9 @@ final class PageAssetBudgetTest extends TestCase
 
     /**
      * The inlined CSS a page of one surface must carry: the base entry's files,
-     * then the surface entry's, each followed by a newline — the same join the
-     * renderer performs, derived here from the manifest instead of from it.
+     * then the surface entry's, each carrying exactly one trailing newline — the
+     * same join the renderer performs, derived here from the manifest instead of
+     * from it.
      */
     private function expectedCss(string $name, string $surface): string
     {
@@ -390,7 +477,8 @@ final class PageAssetBudgetTest extends TestCase
     }
 
     /**
-     * Concatenated file bytes of a manifest entry, each followed by a newline.
+     * Concatenated file bytes of a manifest entry, each carrying exactly one
+     * trailing newline.
      *
      * @param array{file?: string, css?: list<string>}|null $entry
      */
@@ -412,7 +500,8 @@ final class PageAssetBudgetTest extends TestCase
             $path = $this->distPath($name) . '/' . $file;
 
             if (is_file($path)) {
-                $css .= (string) file_get_contents($path) . "\n";
+                $bytes = (string) file_get_contents($path);
+                $css .= str_ends_with($bytes, "\n") ? $bytes : $bytes . "\n";
             }
         }
 
@@ -488,15 +577,30 @@ final class PageAssetBudgetTest extends TestCase
     }
 
     /**
-     * The `<style>` block's bytes, without the surrounding tags and rows.
+     * The bytes between the tags, the trailing newline of the last file
+     * included: the block adds none of its own.
      */
     private function inlinedCss(string $html): string
     {
-        $matched = preg_match('#<style nonce="__CSP_NONCE_PLACEHOLDER__">\n(.*)\n</style>#s', $html, $matches);
+        $matched = preg_match('#<style nonce="__CSP_NONCE_PLACEHOLDER__">\n(.*?)</style>#s', $html, $matches);
 
         $this->assertSame(1, $matched, 'The rendered document has no inlined `<style>` block to measure.');
 
         return $matches[1];
+    }
+
+    /**
+     * The bodies of the inline `<script>` blocks, in document order.
+     *
+     * The blocks a page carries instead of a download: the pre-paint colour
+     * restore, the shared theme toggle and whatever a theme inlines on purpose.
+     * Their bytes are in the document, so no file size can stand in for them.
+     */
+    private function inlinedScripts(string $html): string
+    {
+        preg_match_all('#<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>#s', $html, $matches);
+
+        return implode('', $matches[1]);
     }
 
     /**
@@ -515,9 +619,12 @@ final class PageAssetBudgetTest extends TestCase
     }
 
     /**
-     * `config/page-budget.json`, keyed by theme and surface.
+     * `config/page-budget.json`, keyed by theme and row.
      *
-     * @return array<string, array<string, array{css: int, js: int}>>
+     * A surface row carries `css`, `js` and `inlineJs`; the landing row
+     * carries `inlineJs` alone, so the row itself stays an open byte map.
+     *
+     * @return array<string, array<string, array<string, int>>>
      */
     private function budgets(): array
     {
@@ -528,7 +635,7 @@ final class PageAssetBudgetTest extends TestCase
 
         $this->assertIsArray($decoded);
 
-        /** @var array<string, array<string, array{css: int, js: int}>> $ceilings */
+        /** @var array<string, array<string, array<string, int>>> $ceilings */
         $ceilings = $decoded['ceilings'] ?? [];
 
         return $ceilings;

@@ -16,7 +16,7 @@ use Tests\Support\SqliteDatabase;
  *
  * The slice's database was `restpanel.db`, and `restadmin.db` before that. A
  * deployment that upgrades has its services in the old file and no reason to
- * rebuild them by hand, so `bin/cms migrate` copies them once and retires the
+ * rebuild them by hand, so `bin/nativa migrate` copies them once and retires the
  * old file. The file is found beside the live database, by name; no
  * environment key points at it, so there is no alias to honour and none to
  * retire.

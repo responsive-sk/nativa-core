@@ -21,7 +21,7 @@ use PHPUnit\Framework\TestCase;
  * Three claims are pinned here, and they are deliberately NOT module tests:
  *
  *  1. **The wiring survives a CLI-only boot.** A fresh process that requires
- *     `src/init.php` and nothing else — exactly what `bin/cms` loads — can
+ *     `src/init.php` and nothing else — exactly what `bin/nativa` loads — can
  *     call the function and exit 0. A kernel-only checkout has no
  *     `Modules\Audit` on disk, so this is also the proof that the guards are
  *     real: the function must return rather than fatal on a missing class.
@@ -95,7 +95,7 @@ final class CompositionWiringTest extends TestCase
     {
         yield 'the HTTP bootstrap' => ['src/http.php'];
 
-        yield 'the CLI tool' => ['bin/cms'];
+        yield 'the CLI tool' => ['bin/nativa'];
     }
 
     #[Test]

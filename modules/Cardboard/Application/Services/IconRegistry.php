@@ -126,7 +126,7 @@ final class IconRegistry
      */
     public static function optionsHtml(string $selected = ''): string
     {
-        $html = '<option value="">— none —</option>';
+        $html = '<option value="">None</option>';
         foreach (self::options() as $opt) {
             $sel = $opt['key'] === $selected ? ' selected' : '';
             $label = htmlspecialchars($opt['label'], ENT_QUOTES, 'UTF-8');

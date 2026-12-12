@@ -6,7 +6,7 @@ namespace Modules\Locales\Interfaces\HTTP\Actions;
 
 use Modules\Cardboard\Interfaces\HTTP\CardboardLayout;
 use Modules\PageCache\Application\Services\CacheInvalidator;
-use View\ViewRenderer;
+use Modules\Core\Application\Services\View\ViewRenderer;
 use Modules\Core\Infrastructure\Http\Request;
 use Modules\Core\Infrastructure\Http\Response;
 use Modules\Core\Interfaces\HTTP\ResolvesRouteUrls;
@@ -232,7 +232,7 @@ final class LocalesAction
         if (!is_array($file) || UPLOAD_ERR_OK !== ($file['error'] ?? UPLOAD_ERR_NO_FILE)) {
             return Response::html(CardboardLayout::render(
                 'Translations',
-                $this->messageBox('Import failed — no valid file uploaded.'),
+                $this->messageBox('Import failed: no valid file uploaded.'),
                 'locales',
             router: $this->router()));
         }
@@ -243,7 +243,7 @@ final class LocalesAction
         if (false === $contents) {
             return Response::html(CardboardLayout::render(
                 'Translations',
-                $this->messageBox('Import failed — could not read the uploaded file.'),
+                $this->messageBox('Import failed: could not read the uploaded file.'),
                 'locales',
             router: $this->router()));
         }
@@ -253,7 +253,7 @@ final class LocalesAction
         if (!is_array($data)) {
             return Response::html(CardboardLayout::render(
                 'Translations',
-                $this->messageBox('Import failed — the file is not valid JSON.'),
+                $this->messageBox('Import failed: the file is not valid JSON.'),
                 'locales',
             router: $this->router()));
         }
@@ -263,7 +263,7 @@ final class LocalesAction
         if (!Locale::fromString($locale)->isAvailable()) {
             return Response::html(CardboardLayout::render(
                 'Translations',
-                $this->messageBox('Import failed — unknown locale "' . CardboardLayout::e($locale) . '".'),
+                $this->messageBox('Import failed: unknown locale "' . CardboardLayout::e($locale) . '".'),
                 'locales',
             router: $this->router()));
         }
@@ -368,7 +368,7 @@ final class LocalesAction
             : '';
         $exportNotice = match (true) {
             null === $exported => '',
-            0 === $exported => '<div class="m-alert m-alert-warning">Nothing to export — this locale has no database rows yet.</div>',
+            0 === $exported => '<div class="m-alert m-alert-warning">Nothing to export: this locale has no database rows yet.</div>',
             default => '<div class="m-alert m-alert-success">Exported ' . $exported . ' translations to <code>storage/locales/' . CardboardLayout::e($activeLocale) . '.json</code>.</div>',
         };
 
@@ -394,7 +394,7 @@ final class LocalesAction
 
         return '<div class="m-card">'
             . '<h2 class="m-heading">Export JSON</h2>'
-            . '<p class="m-muted m-hint">Writes this locale\'s database rows to <code>storage/locales/' . CardboardLayout::e($locale) . '.json</code>. That file is the fallback for a key the database does not carry — a fresh install, a restored database, or a key shipped before its migration — so a missing row renders words instead of the raw key.</p>'
+            . '<p class="m-muted m-hint">Writes this locale\'s database rows to <code>storage/locales/' . CardboardLayout::e($locale) . '.json</code>. That file is the fallback for a key the database does not carry (a fresh install, a restored database, or a key shipped before its migration), so a missing row renders words instead of the raw key.</p>'
             . '<form class="m-form" method="POST" action="' . CardboardLayout::e($this->url('mark.locales.export')) . '">'
             . $csrf
             . '<input type="hidden" name="locale" value="' . CardboardLayout::e($locale) . '">'

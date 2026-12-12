@@ -8,6 +8,8 @@ use Modules\Cardboard\Infrastructure\Persistence\Statement;
 use Modules\Cardboard\Infrastructure\Registry\CardboardNavRegistry;
 use Modules\Core\Domain\MarkRoutePolicy;
 use Modules\Database\Contracts\ConnectionInterface;
+use Modules\Navigation\Domain\NavItem as DomainNavItem;
+use Modules\Navigation\Infrastructure\NavTreeBuilder;
 
 /**
  * CardboardNavService — the admin panel's navigation: discovered, then overridden.
@@ -50,7 +52,7 @@ use Modules\Database\Contracts\ConnectionInterface;
  * Reads `config.db.menu_items` (location = 'mark') through its own `Statement`
  * to avoid importing another module's Infrastructure layer.
  *
- * @phpstan-type NavItem array{id: string, label: string, href: string, sort_order: int, is_active: bool, icon: string, parent_id: ?string, permission: ?string}
+ * @phpstan-type NavItem array{id: string, label: string, href: string, sort_order: int, is_active: bool, icon: string, parent_id: ?string, permission: ?string, label_key?: string}
  * @phpstan-type NavTreeItem array{id: string, label: string, href: string, sort_order: int, is_active: bool, icon: string, parent_id: ?string, permission: ?string, children: list<NavItem>, is_expanded: bool, is_current: bool}
  */
 final readonly class CardboardNavService
@@ -83,56 +85,41 @@ final readonly class CardboardNavService
         $index = $this->indexItems(null === $granted ? $this->activeItems() : $this->permittedItems($granted));
 
         $activeId = $this->resolveActiveId($index, $activeSection);
-        $expandedGroups = $this->expandedGroups($index, $activeId);
-        $tree = $this->withoutUnreachable($this->buildTree($index['byId']), $reachable);
 
-        return $this->withCurrentItem($this->withExpandedGroups($tree, $expandedGroups), $activeId);
-    }
-
-    /**
-     * Mark the one item the hint resolved to, so a renderer never compares
-     * labels.
-     *
-     * The layout used to decide "active" by comparing its hint against every
-     * label in the tree, so two rows sharing a name were BOTH highlighted while
-     * the tree expanded neither branch: the sidebar pointed at two pages and
-     * opened none. Resolution already happens here, once, so the answer travels
-     * with the item instead of being re-derived from a name.
-     *
-     * @param list<NavTreeItem> $tree
-     *
-     * @return list<NavTreeItem>
-     */
-    private function withCurrentItem(array $tree, string $activeId): array
-    {
-        foreach ($tree as $index => $item) {
-            $item['is_current'] = '' !== $activeId && $item['id'] === $activeId;
-            $item['children'] = $this->withCurrentItem($item['children'], $activeId);
-            $tree[$index] = $item;
+        $flat = [];
+        foreach ($index['byId'] as $item) {
+            $flat[] = new DomainNavItem(
+                id: $item['id'],
+                label: $item['label'],
+                href: $item['href'],
+                parentId: $item['parent_id'],
+            );
         }
 
-        return $tree;
+        $nodes = NavTreeBuilder::build($flat, activeId: $activeId);
+        $tree = $this->mapTree($nodes, $index['byId']);
+
+        return $this->withoutUnreachable($tree, $reachable);
     }
 
     /**
-     * Mark every group the walk decided is open, at any depth.
+     * The builder's tree back onto the panel's array shape.
      *
-     * The flag used to be written on top-level items only, so a nested group
-     * whose child was the active page rendered CLOSED: the sidebar showed the
-     * branch and hid the way into it. Depth is unbounded now, so the flag is
-     * applied by recursion rather than by one pass over the roots.
-     *
-     * @param list<NavTreeItem>   $tree
-     * @param array<string, true> $expanded
+     * @param list<DomainNavItem>          $nodes
+     * @param array<string, NavTreeItem>   $byId
      *
      * @return list<NavTreeItem>
      */
-    private function withExpandedGroups(array $tree, array $expanded): array
+    private function mapTree(array $nodes, array $byId): array
     {
-        foreach ($tree as $index => $item) {
-            $item['is_expanded'] = isset($expanded[$item['id']]);
-            $item['children'] = $this->withExpandedGroups($item['children'], $expanded);
-            $tree[$index] = $item;
+        $tree = [];
+
+        foreach ($nodes as $node) {
+            $item = $byId[$node->id];
+            $item['children'] = $this->mapTree($node->children, $byId);
+            $item['is_current'] = $node->isCurrent;
+            $item['is_expanded'] = $node->isExpanded;
+            $tree[] = $item;
         }
 
         return $tree;
@@ -344,110 +331,11 @@ final readonly class CardboardNavService
     }
 
     /**
-     * Groups that should render expanded: the parent of the active child,
-     * plus the active item itself when it is a group (has active children).
-     *
-     * @param array{byId: array<string, NavTreeItem>, byLabel: array<string, string>} $index
-     *
-     * @return array<string, true>
-     */
-    private function expandedGroups(array $index, string $activeId): array
-    {
-        $expanded = [];
-        if ('' === $activeId || !isset($index['byId'][$activeId])) {
-            return $expanded;
-        }
-
-        // Every ancestor, not just the parent: a group inside a group is shown
-        // only when the whole chain is open, and a deep item whose grandparent
-        // stayed collapsed is a page the sidebar claims to link.
-        $current = $activeId;
-        $guard = [];
-
-        while (isset($index['byId'][$current]) && !isset($guard[$current])) {
-            $guard[$current] = true;
-            $parent = $index['byId'][$current]['parent_id'];
-
-            if (null === $parent || !isset($index['byId'][$parent])) {
-                break;
-            }
-
-            $expanded[$parent] = true;
-            $current = $parent;
-        }
-
-        // Also expand the item itself if it is a group. Asked of the merged set
-        // rather than of `menu_items`: a discovered item has no row to ask, and
-        // `buildTree()` runs after this, so the children are not attached yet.
-        foreach ($index['byId'] as $candidate) {
-            if ($activeId === $candidate['parent_id']) {
-                $expanded[$activeId] = true;
-
-                break;
-            }
-        }
-
-        return $expanded;
-    }
-
-    /**
-     * Attach children to parents, then collect top-level items in flat order.
-     *
-     * Two-pass because PHP arrays are value types — collecting top-level items
-     * before children are populated would capture a stale copy.
-     *
-     * @param array<string, NavTreeItem> $byId
-     *
-     * @return list<NavTreeItem>
-     */
-    private function buildTree(array $byId): array
-    {
-        /** @var array<string, list<string>> $childrenByParent */
-        $childrenByParent = [];
-        foreach ($byId as $item) {
-            if (null !== $item['parent_id'] && isset($byId[$item['parent_id']])) {
-                $childrenByParent[$item['parent_id']][] = $item['id'];
-            }
-        }
-
-        // Assembled top-down, not by patching a copy of each child into its
-        // parent: PHP arrays are values, so the copy written into a parent was
-        // the snapshot from BEFORE its own children were attached and a third
-        // level was silently lost.
-        $build = function (string $id, array $seen) use (&$build, $byId, $childrenByParent): array {
-            $item = $byId[$id];
-            $seen[$id] = true;
-            $children = [];
-
-            foreach ($childrenByParent[$id] ?? [] as $childId) {
-                if (isset($seen[$childId])) {
-                    continue;
-                }
-
-                $children[] = $build($childId, $seen);
-            }
-
-            $item['children'] = $children;
-
-            return $item;
-        };
-
-        $tree = [];
-        foreach ($byId as $item) {
-            if (null === $item['parent_id'] || !isset($byId[$item['parent_id']])) {
-                $tree[] = $build($item['id'], []);
-            }
-        }
-
-        return $tree;
-    }
-
-    /**
      * Active admin nav items, sorted by sort_order (flat).
      *
      * An item goes with its parent: hiding a group in the panel-nav screen has
      * to take the group's children with it. Without that rule the child row is
-     * still active, `buildTree()` cannot find its parent and promotes it to the
+     * still active, the tree builder cannot find its parent and promotes it to the
      * top level, so the operator hides "Blog" and the sidebar silently grows
      * three loose links — the opposite of what the Vis column promised.
      *
@@ -575,7 +463,7 @@ final readonly class CardboardNavService
     {
         $stmt = Statement::prepare(
             $this->connection,
-            'SELECT id, label, href, sort_order, is_active, icon, parent_item_id FROM menu_items
+            'SELECT id, label, label_key, href, sort_order, is_active, icon, parent_item_id FROM menu_items
              WHERE location = :loc ORDER BY sort_order ASC, created_at ASC',
         );
         $stmt->execute([':loc' => 'mark']);
@@ -598,6 +486,7 @@ final readonly class CardboardNavService
                 'icon'       => (string) ($row['icon'] ?? ''),
                 'parent_id'  => null === $row['parent_item_id'] ? null : (string) $row['parent_item_id'],
                 'permission' => null,
+                'label_key'  => (string) ($row['label_key'] ?? ''),
             ];
         }
 

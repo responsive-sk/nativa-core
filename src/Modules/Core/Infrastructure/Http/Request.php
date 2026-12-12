@@ -250,6 +250,25 @@ final class Request
     }
 
     /**
+     * Was this request sent by the NATIVELLA desktop runtime itself?
+     *
+     * The runtime hands PHP its native events (window focus, menu clicks,
+     * timers) as a POST to `/_nativella/event`, and marks its own requests
+     * with the `NATIVELLA_INTERNAL` server variable so PHP can tell them apart
+     * from a page's fetch. Only the runtime can set a server variable: a
+     * request cannot, because a header becomes `HTTP_NATIVELLA_INTERNAL` and
+     * never the bare name. That is what makes the marker safe to trust where
+     * a CSRF token cannot travel (the runtime has no session to mint one from).
+     *
+     * False outside NATIVELLA, so the check changes nothing for a browser, a
+     * proxy or the built-in dev server.
+     */
+    public function isNativellaInternalRequest(): bool
+    {
+        return '1' === ($this->server['NATIVELLA_INTERNAL'] ?? null);
+    }
+
+    /**
      * The host this request was addressed to, lowercase and port-free.
      */
     private function requestHost(): string

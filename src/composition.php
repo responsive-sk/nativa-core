@@ -31,7 +31,7 @@ declare(strict_types = 1);
  *
  *   Every process that DELIVERS must wire the handlers it delivers through,
  *   and there is one list, here. `src/http.php` calls it for the request (via
- *   `public/index.php`); `bin/cms` calls it for the worker commands. A new
+ *   `public/index.php`); `bin/nativa` calls it for the worker commands. A new
  *   delivery path that forgets is a bug the CompositionWiringTest names.
  *
  * Naming: module classes appear FULLY QUALIFIED AND INLINE, never in a `use`
@@ -64,17 +64,30 @@ function wire_module_handlers(): void
     // delivery path whether or not the outbox is installed.
     wire_queue_handlers();
 
-    if (!class_exists('Modules\Audit\Application\Services\SecurityEventHandler')
-        || !class_exists('Modules\Outbox\Interfaces\HTTP\OutboxServices')
-        || !class_exists('Modules\Audit\Interfaces\HTTP\AuditServices')
+    // Each pairing is guarded on its OWN classes. They used to share one early
+    // return, so a tree with Forms and Outbox but without Audit would have
+    // skipped the mail handler below - the same all-or-nothing guard the queue
+    // block above was fixed to stop using.
+    if (class_exists('Modules\Audit\Application\Services\SecurityEventHandler')
+        && class_exists('Modules\Outbox\Interfaces\HTTP\OutboxServices')
+        && class_exists('Modules\Audit\Interfaces\HTTP\AuditServices')
     ) {
-        return;
+        \Modules\Audit\Application\Services\SecurityEventHandler::register(
+            \Modules\Outbox\Interfaces\HTTP\OutboxServices::processor(),
+            \Modules\Audit\Interfaces\HTTP\AuditServices::audit(),
+        );
     }
 
-    \Modules\Audit\Application\Services\SecurityEventHandler::register(
-        \Modules\Outbox\Interfaces\HTTP\OutboxServices::processor(),
-        \Modules\Audit\Interfaces\HTTP\AuditServices::audit(),
-    );
+    // The submission mail. Forms records the message (it imports Outbox to do
+    // so); the handler lives with Forms because Outbox must not import Forms,
+    // and this file is the pairing the closure scanner permits.
+    if (class_exists('Modules\Forms\Application\Services\FormSubmissionMailHandler')
+        && class_exists('Modules\Outbox\Interfaces\HTTP\OutboxServices')
+    ) {
+        \Modules\Forms\Application\Services\FormSubmissionMailHandler::register(
+            \Modules\Outbox\Interfaces\HTTP\OutboxServices::processor(),
+        );
+    }
 }
 
 /**

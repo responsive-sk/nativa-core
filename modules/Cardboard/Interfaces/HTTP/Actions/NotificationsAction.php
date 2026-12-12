@@ -137,7 +137,7 @@ final class NotificationsAction
                 'Notifications',
                 CardboardLayout::emptyState(
                     'Inbox unavailable',
-                    'The notifications database has not been created yet — run bin/cms migrate.',
+                    'The notifications database has not been created yet. Run bin/nativa migrate.',
                 ),
                 'notifications',
                 router: $this->router(),
@@ -205,7 +205,7 @@ final class NotificationsAction
         if ([] === $notifications) {
             return CardboardLayout::emptyState(
                 'No notifications',
-                'Moderation alerts land here — a comment or a question that waits for you.',
+                'Moderation alerts land here: a comment or a question that waits for you.',
             );
         }
 

@@ -3,7 +3,7 @@
 declare(strict_types = 1);
 
 /**
- * Rendered via View\ViewRenderer.
+ * Rendered via Modules\Core\Application\Services\View\ViewRenderer.
  * Variables are provided by the caller; $this is not available.
  */
 
@@ -28,8 +28,8 @@ if (!isset($viewRendererGuard)) {
             </div>
             <label for="file">Select file (max 10 MB)</label>
             <div class="m-upload-drop" id="drop-zone">
-                <input type="file" id="file" name="file" required accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,text/plain,text/markdown" capture="environment" class="m-input--block m-input--file">
-                <noscript><input type="file" id="file-noscript" name="file" required accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,text/plain,text/markdown"></noscript>
+                <input type="file" id="file" name="file" required accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,text/plain,text/markdown,video/mp4,video/webm" capture="environment" class="m-input--block m-input--file">
+                <noscript><input type="file" id="file-noscript" name="file" required accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,text/plain,text/markdown,video/mp4,video/webm"></noscript>
             </div>
             <p class="m-hint">Tap to select or take a photo directly</p>
             <p class="m-hint">Supported: JPEG, PNG, GIF, WebP, PDF, TXT, MD</p>
@@ -40,5 +40,5 @@ if (!isset($viewRendererGuard)) {
             <div><button class="m-btn m-btn-primary" type="submit" id="upload-btn">Upload</button></div>
         </form>
     </div>
-    <?php $uploadFormScript = View\InlineJs::file('Modules/Media/Interfaces/HTTP/assets/scripts/upload-form.js'); ?>
+    <?php $uploadFormScript = Modules\Core\Application\Services\View\InlineJs::file('Modules/Media/Interfaces/HTTP/assets/scripts/upload-form.js'); ?>
     <script nonce="__CSP_NONCE_PLACEHOLDER__"><?php echo $uploadFormScript; ?></script>

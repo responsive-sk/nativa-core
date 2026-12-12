@@ -87,7 +87,7 @@ final readonly class AuthMiddleware implements MiddlewareInterface
     private function authorize(string $path, AuthIdentity $identity): ?Response
     {
         if (!$identity->active) {
-            return Response::html('Forbidden — your account is not active.', 403);
+            return Response::html('Forbidden. Your account is not active.', 403);
         }
 
         $required = $this->auth->requiredPermission($path);
@@ -95,13 +95,13 @@ final readonly class AuthMiddleware implements MiddlewareInterface
         if (null === $required) {
             $this->recordDenial($path, $identity, 'no-policy');
 
-            return Response::html('Forbidden — no permission policy covers this path.', 403);
+            return Response::html('Forbidden. No permission policy covers this path.', 403);
         }
 
         if (!$identity->hasPermission($required)) {
             $this->recordDenial($path, $identity, $required);
 
-            return Response::html(sprintf('Forbidden — the %s permission is required.', $required), 403);
+            return Response::html(sprintf('Forbidden. The %s permission is required.', $required), 403);
         }
 
         return null;

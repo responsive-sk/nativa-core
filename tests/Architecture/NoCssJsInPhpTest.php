@@ -87,7 +87,7 @@ final class NoCssJsInPhpTest extends TestCase
         }
 
         self::assertGreaterThanOrEqual(
-            self::$scannedFloor,
+            self::scannedFloor(),
             \count(self::scannedFiles()),
             'The scan read fewer files than the floor, so a green result would prove nothing.',
         );
@@ -167,6 +167,26 @@ final class NoCssJsInPhpTest extends TestCase
         $bodies = $method->invoke(null, $source, $isPhtml);
 
         self::assertCount($expected, $bodies, $source);
+    }
+
+    /**
+     * An installed export carries one catalogue closure, so its floor is the
+     * smaller one: the scan still has to read the chosen modules, and zero
+     * files remains a failure.
+     */
+    private static function scannedFloor(): int
+    {
+        $marker = \dirname(__DIR__, 2) . '/.nativa-kernel-export.json';
+
+        if (is_file($marker)) {
+            $data = json_decode((string) file_get_contents($marker), true);
+
+            if (is_array($data) && true === ($data['overlay'] ?? false)) {
+                return 10;
+            }
+        }
+
+        return self::$scannedFloor;
     }
 
     /**

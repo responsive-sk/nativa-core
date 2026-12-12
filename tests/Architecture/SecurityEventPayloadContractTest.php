@@ -53,6 +53,15 @@ final class SecurityEventPayloadContractTest extends TestCase
     /** Where the vocabulary is declared: the one owner of both halves. */
     private const string VOCABULARY = 'modules/Outbox/Domain/SecurityEvents.php';
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        if (!is_file(dirname(__DIR__, 2) . '/modules/Outbox/Domain/SecurityEvents.php')) {
+            self::markTestSkipped('Outbox is not in this export, so the event vocabulary is not part of it.');
+        }
+    }
+
     /**
      * The files an event type is sent from.
      *

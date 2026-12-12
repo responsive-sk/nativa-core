@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\SqliteDatabase;
 
 /**
- * QueueWorkCommandTest — the seam `bin/cms queue:work` drives, beside the code
+ * QueueWorkCommandTest — the seam `bin/nativa queue:work` drives, beside the code
  * it covers (module test contract: drives the INSTALLED copy, skips on a
  * kernel-only tree).
  *

@@ -7,7 +7,7 @@ namespace Modules\Cardboard\Interfaces\HTTP\Actions;
 use Modules\Cardboard\Interfaces\HTTP\CardboardLayout;
 use Modules\Cardboard\Interfaces\HTTP\CardboardServices;
 use Modules\PageCache\Application\Services\CacheInvalidator;
-use View\ViewRenderer;
+use Modules\Core\Application\Services\View\ViewRenderer;
 use Modules\Core\Infrastructure\Http\Request;
 use Modules\Core\Infrastructure\Http\Response;
 use Modules\Uploads\Infrastructure\Storage\LocalStorageProvider;
@@ -197,7 +197,7 @@ final class UsersAction
         }
 
         return Response::html($this->form(
-            'Edit user — ' . $user->name(),
+            'Edit user · ' . $user->name(),
             $this->url('mark.users.edit', ['id' => CardboardLayout::e($user->id())]),
             'Save changes',
             [],
@@ -412,7 +412,7 @@ final class UsersAction
     private function editFormResponse(\Modules\Users\Domain\Entities\User $user, array $errors, string $name, string $email, ?Request $request = null): Response
     {
         return Response::html($this->form(
-            'Edit user — ' . $user->name(),
+            'Edit user · ' . $user->name(),
             $this->url('mark.users.edit', ['id' => CardboardLayout::e($user->id())]),
             'Save changes',
             $errors,

@@ -12,10 +12,12 @@ use Modules\Database\Infrastructure\Persistence\SqlDialect;
 /**
  * Media Database Migrator — creates the media.db schema.
  *
- * Tables: assets (one row per tracked uploaded file) and media_folders (the
- * folder registry — which folders exist, whether or not they hold files). New
- * uploads only — existing files in storage/uploads/ are not migrated, and the
- * registry is backfilled from the folders those uploads already carry.
+ * Tables: assets (one row per tracked uploaded file), media_folders (the
+ * folder registry — which folders exist, whether or not they hold files),
+ * media_galleries and media_gallery_items (a named, ordered selection of
+ * image references). New uploads only — existing files in storage/uploads/
+ * are not migrated, and the registry is backfilled from the folders those
+ * uploads already carry.
  */
 #[AsMigrator(module: 'media', table: 'assets')]
 final readonly class MediaDatabaseMigrator implements MigratorInterface
@@ -42,9 +44,12 @@ final readonly class MediaDatabaseMigrator implements MigratorInterface
         $this->addCategoryAndViewCount();
         $this->createMediaTagsTable();
         $this->createFolderRegistryTable();
+        $this->createGalleryTables();
 
         $output->writeln('<info>  ✓ Created table: assets</info>');
         $output->writeln('<info>  ✓ Created table: media_folders (backfilled from local asset folders)</info>');
+        $output->writeln('<info>  ✓ Created table: media_galleries</info>');
+        $output->writeln('<info>  ✓ Created table: media_gallery_items</info>');
     }
 
     private function createAssetsTable(): void
@@ -201,6 +206,44 @@ final readonly class MediaDatabaseMigrator implements MigratorInterface
             SQL);
 
         return false !== $stmt && (int) $stmt->fetchColumn() > 0;
+    }
+
+    /**
+     * Galleries and their ordered items.
+     *
+     * No foreign key: SQLite enforces one only with `PRAGMA foreign_keys`
+     * on, and the folder registry does not rely on it either. The gallery
+     * delete removes its items in the same transaction instead, which works
+     * on every engine the transfer supports.
+     *
+     * The item index is `(gallery_id, position)` because that is the exact
+     * pair every read orders by. A tie on position still falls back to id in
+     * the repository, so the index does not promise uniqueness.
+     */
+    private function createGalleryTables(): void
+    {
+        $this->pdo->exec(<<<SQL
+                CREATE TABLE IF NOT EXISTS media_galleries (
+                    id         VARCHAR(32) PRIMARY KEY,
+                    slug       VARCHAR(80) NOT NULL UNIQUE,
+                    title      VARCHAR(160) NOT NULL DEFAULT '',
+                    created_at {$this->timestamp} DEFAULT CURRENT_TIMESTAMP,
+                    updated_at {$this->timestamp} DEFAULT CURRENT_TIMESTAMP
+                )
+            SQL);
+
+        $this->pdo->exec(<<<SQL
+                CREATE TABLE IF NOT EXISTS media_gallery_items (
+                    id         VARCHAR(32) PRIMARY KEY,
+                    gallery_id VARCHAR(32) NOT NULL,
+                    url        VARCHAR(512) NOT NULL,
+                    alt        VARCHAR(512) NOT NULL DEFAULT '',
+                    position   INTEGER NOT NULL DEFAULT 0,
+                    created_at {$this->timestamp} DEFAULT CURRENT_TIMESTAMP
+                )
+            SQL);
+
+        $this->pdo->exec('CREATE INDEX IF NOT EXISTS idx_gallery_items_gallery ON media_gallery_items(gallery_id, position)');
     }
 
     /**

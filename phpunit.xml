@@ -51,4 +51,12 @@
             <directory>src</directory>
         </include>
     </source>
+
+    <!--
+      Names the test that was running when the operator-state guard fails.
+      Without it the shutdown hook knows a file changed but not which test.
+    -->
+    <extensions>
+        <bootstrap class="Tests\Support\OperatorStateExtension"/>
+    </extensions>
 </phpunit>

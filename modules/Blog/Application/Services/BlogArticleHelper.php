@@ -8,7 +8,7 @@ use Modules\Blog\Domain\Entities\Article;
 use Modules\Blog\Domain\Entities\ArticleAuthor;
 use Modules\Core\Infrastructure\Http\Request;
 use Modules\ContentLocale\Interfaces\HTTP\ContentLocaleServices;
-use Themes\FrontendLayout;
+use Modules\Core\Interfaces\HTTP\FrontendLayout;
 
 /**
  * BlogArticleHelper — shared data resolution for article pages.
@@ -51,7 +51,7 @@ final readonly class BlogArticleHelper
 
         $chips = [];
         foreach ($tags as $tag) {
-            $href = '/blog/tags/' . urlencode(strtolower($tag));
+            $href = TaxonomyUrl::tag($tag);
             $chips[] = '<a class="st-article__tag" href="' . FrontendLayout::e($href) . '">' . FrontendLayout::e($tag) . '</a>';
         }
 
@@ -188,15 +188,21 @@ final readonly class BlogArticleHelper
     /**
      * Cover image HTML — fixed 720×360 aspect to prevent layout shift.
      *
+     * The image is wrapped in `a[data-lightbox-link]`: the shared lightbox
+     * treats that anchor as the no-JS path to the full image and as the
+     * opt-in for its overlay, the same contract a gallery thumbnail uses.
+     *
      * @param array<string, mixed> $meta
      */
     public static function coverImage(string $slug, array $meta, BlogArticlesService $articles, string $locale = 'sk'): string
     {
-        $image = $articles->resolveCover($slug, $meta, $locale);
+        $image = FrontendLayout::e($articles->resolveCover($slug, $meta, $locale));
 
-        return '<img class="st-article__cover" src="' . FrontendLayout::e($image)
+        return '<a data-lightbox-link href="' . $image . '">'
+            . '<img class="st-article__cover" src="' . $image
             . '" alt="' . FrontendLayout::e(self::coverAlt($meta, $locale)) . '" width="720" height="360"'
-            . ' loading="eager" fetchpriority="high" decoding="async">';
+            . ' loading="eager" fetchpriority="high" decoding="async">'
+            . '</a>';
     }
 
     /**

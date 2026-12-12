@@ -17,7 +17,7 @@ until it is lost, it is a fork nobody measures.
   holds PHP and its extensions; `composer install` is dev tooling.
 - `src/Modules/<Name>` is operator state and is gitignored. `modules/<Name>` is
   the catalogue and is tracked. After editing a catalogue slice, reinstall it:
-  `php bin/cms module:remove <Name> --force && php bin/cms module:add <Name>`.
+  `php bin/nativa module:remove <Name> --force && php bin/nativa module:add <Name>`.
 - A kernel file may not import a module. `make mago-guard` enforces it.
 - `public/dist/nativa` is the committed frozen bundle.
   Rebuild it with `make assets`; never hand-edit it.

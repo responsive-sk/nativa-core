@@ -290,8 +290,6 @@ final class LocalThumbnailTest extends TestCase
             imagepng($image, $absolute);
         }
 
-        imagedestroy($image);
-
         $this->created[] = $absolute;
         $this->created[] = $this->absolute(LocalThumbnail::relativePath($relative));
 

@@ -29,13 +29,22 @@ declare(strict_types = 1);
  *   for. `/mark` itself is the dashboard: one slash, not two, and declared
  *   anyway.
  *
- * Usage: php bin/build/check-panel-links.php      (needs the catalogue installed)
+ * Usage: php bin/build/check-panel-links.php      (needs the catalogue installed;
+ *                                                  skips when Cardboard is not)
  */
 
 require __DIR__ . '/../../src/init.php';
 
 use Modules\Cardboard\Infrastructure\Registry\CardboardNavRegistry;
 use Modules\Core\Interfaces\HTTP\Router;
+
+// A tree may install modules without the admin: the kernel sample can choose
+// one leaf and no Cardboard. There is no panel to link then, and a missing
+// class is not a defect in that tree.
+if (!class_exists(CardboardNavRegistry::class)) {
+    fwrite(STDOUT, "ok  Cardboard is not installed; no panel to check\n");
+    exit(0);
+}
 
 $router = new Router([APP_BASE_PATH . '/src/Modules']);
 $declared = array_column(CardboardNavRegistry::all(), 'href');

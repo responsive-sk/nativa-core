@@ -15,7 +15,7 @@ use Modules\Database\Infrastructure\Persistence\SqlDialect;
  * Tables: users, roles, permissions, role_permissions, user_roles,
  * password_reset_tokens, remember_tokens, sessions, rate_limits,
  * login_attempts. Every statement is idempotent (CREATE TABLE IF NOT
- * EXISTS), so re-running via `bin/cms migrate` is safe.
+ * EXISTS), so re-running via `bin/nativa migrate` is safe.
  *
  * It is also the upgrade step for the super-user role: the row was named
  * `admin` until the vocabulary round, and `renameLegacyRole()` moves it — or

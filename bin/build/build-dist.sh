@@ -7,23 +7,35 @@
 # not a git checkout you have to prune on the server), with three differences
 # that are the kernel's, not a style choice:
 #
-#   1. `bin/cms` STAYS. Upstream deletes its console from the dist because the
-#      console extends symfony/console, a dev dependency. Here it is the
-#      production tool — `module:add/remove`, `migrate` — and it is plain PHP by
-#      design, so a dist that drops it cannot manage its own modules.
+#   1. `bin/nativa` is the BUILD's tool, not the artifact's. Upstream deletes its
+#      console from the dist because the console extends symfony/console, a dev
+#      dependency; here it is plain PHP, runs `migrate`, the seed import and
+#      `settings:profile` inside the dist, and then leaves it. `--with-catalogue`
+#      keeps it, because that flag promises `module:add` on the target.
 #   2. The frontend is NOT rebuilt here. The pnpm workspace is committed and
 #      `make assets` is the one build path, so this script delegates to it
 #      rather than keeping a second copy of the pnpm invocation. `--skip-assets`
 #      uses whatever is already in `public/dist/` and refuses to guess.
-#   3. Databases are MIGRATED, never seeded or copied. The kernel ships no demo
-#      data — it has no seeders at all — and the developer's own `storage/data/`
-#      is local state that must not leak into an artifact. `php bin/cms migrate`
+#   3. Databases are MIGRATED, never copied from the developer's `storage/`.
+#      The kernel ships no demo data, and the developer's own `storage/data/`
+#      is local state that must not leak into an artifact. `php bin/nativa migrate`
 #      runs INSIDE the dist, so the artifact leaves here with a real schema and
-#      with proof that it boots without `vendor/`. What a migrated artifact does
+#      with proof that it boots without `vendor/`. A client export may carry a
+#      portable `config/seed`, and `--seed <dir>` stages one into the artifact; it
+#      is applied with `db:import` after the migration, so the artifact starts
+#      with the site's menu, forms and decks rather than the kernel defaults. A
+#      client port has the same problem for ACCOUNTS: the artifact carries no
+#      console, so `user:operator` cannot run on the target and a panel with an
+#      empty users table cannot be entered at all. `--users-from <db>` is the
+#      deliberate exception to "no developer storage in an artifact": it copies
+#      the named accounts (with their password hashes and roles) out of a
+#      database the caller points at, and prints every account it copied. A
+#      build without the flag copies nobody and ships an empty users table. What
+#      a migrated artifact does
 #      NOT have is the SITE: measured 2026-10-17, a rebuilt responsive.sk dist
 #      came up on `theme=kernel` / `site_name=Nativa PHP Core`, and its copy
 #      looked deleted. `config/deploy.php` is the missing half — a committed
-#      profile applied with `bin/cms settings:profile` right after `migrate`, so
+#      profile applied with `bin/nativa settings:profile` right after `migrate`, so
 #      a build cannot silently rebrand a deployment. `--no-profile` ships the
 #      kernel defaults on purpose, and a deployment changes anything afterwards
 #      in /mark → Settings. A KERNEL-ONLY checkout has the profile file but no
@@ -38,6 +50,9 @@
 #   bin/build/build-dist.sh --skip-smoke       # skip the HTTP smoke test
 #   bin/build/build-dist.sh --with-env         # copy .env.example to dist/.env
 #   bin/build/build-dist.sh --with-catalogue  # also ship modules/ (module:add works in the artifact)
+#   bin/build/build-dist.sh --seed <dir>       # stage a portable snapshot as config/seed and import it
+#   bin/build/build-dist.sh --users-from <db>  # copy the accounts out of a users.db (no console on the target)
+#   bin/build/build-dist.sh --exclude-user <email>  # leave that account out of --users-from
 #   bin/build/build-dist.sh --to <dir>         # write somewhere else (default: dist/)
 #
 # On `modules/` — and why the artifact carries the name "Modules" ONCE.
@@ -56,7 +71,7 @@
 # through `--with-catalogue`, which restores the ability and reports the
 # duplication it brings — identical / drifted / not installed, per slice).
 #
-# No dependencies beyond bash + coreutils + tar: like `bin/cms` and
+# No dependencies beyond bash + coreutils + tar: like `bin/nativa` and
 # the export check, what builds the kernel must run where the kernel's own
 # `vendor/` may not exist.
 # =============================================================================
@@ -71,6 +86,21 @@ BUILD_TIME="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
 VERSION="$(git -C "$ROOT" describe --tags --always --dirty 2>/dev/null || echo 'dev')"
 COMMIT="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo 'unknown')"
 
+# A generated tree (a client export) is not a git checkout, and the artifact no
+# longer carries its export marker, so `.build-info` is the only provenance
+# stamp a deployment gets. Read the marker in the source tree when git cannot
+# answer, instead of stamping every client release as `unknown`.
+if [ "$COMMIT" = "unknown" ]; then
+    export_marker="$(find "$ROOT" -maxdepth 1 -type f -name '.*-export.json' -print -quit)"
+    if [ -n "$export_marker" ]; then
+        COMMIT="$(php -r '
+            $marker = json_decode((string) file_get_contents($argv[1]), true);
+            echo substr((string) ($marker["commit"] ?? ""), 0, 7);
+        ' "$export_marker")"
+        [ -n "$COMMIT" ] || COMMIT="unknown"
+    fi
+fi
+
 SKIP_ASSETS=false
 PROFILE_APPLIED=false
 SKIP_MIGRATE=false
@@ -78,98 +108,35 @@ SKIP_SMOKE=false
 WITH_ENV=false
 WITH_CATALOGUE=false
 APPLY_PROFILE=true
+SEED_DIR=""
+USERS_FROM=""
+EXCLUDE_USERS=()
 
-# Paths tar must not carry. Deliberately a deny-list with a reason per line,
-# because each of these would be a bug in the artifact rather than clutter:
+# The artifact is an ALLOW-LIST, not the tree minus a deny-list. What a request
+# reads is `public/`, `src/`, `config/` and `storage/`; the two files beside
+# them are how a deployment is configured (`.env.example`) and identified
+# (`.build-info`, written below), and `LICENSE` travels because MIT requires
+# the notice in every copy.
 #
-#   ./dist             the output directory itself
-#   ./releases         release artifacts (`--to releases/<UTC-date>`): the
-#                       directory a deployment is uploaded from and rolled back
-#                       to, never an input of the next build. Without this line
-#                       a 2026-11-20 build copies the whole 2026-11-19 release
-#                       into itself.
-#   ./.git ./.github   history and CI are not deployable
-#   ./tests             the harness is not the application
-#   ./fixtures          the theme-gallery inputs, read by
-#                       `bin/build/render-theme-pages.php` — which is itself
-#                       excluded below, so nothing in the artifact reads them;
-#                       `public/demo/`, when present, keeps the images a
-#                       deployment serves
-#   ./themes            the theme GALLERY: a static site that renders the
-#                       theme class names, not code the artifact runs
-#   ./Frontend          theme SOURCES: the artifact ships built bundles only
-#   ./vendor            the kernel runtime has zero Composer packages — this is
-#                       the claim the smoke test below is about to check
-#   ./bin/build         the tools that BUILT this artifact, including itself
-#   dev tool configs    phpstan/phpunit/rector/cs-fixer/mago/toolchain/Makefile/composer.*
-#                       say how to develop and CHECK here, and shipping them
-#                       invites someone on the server to run `composer install`
-#                       against a tree that does not need it. `mago.toml` is in
-#                       that list for the same reason: nothing outside the dev
-#                       tooling reads it, and the artifact ships how the tree
-#                       RUNS, not how it is measured.
-#   .env and friends    local secrets. NOTE: `.env.*` also matches the
-#                       `.env.example` this artifact DOES need — it arrives via
-#                       the explicit copy below, not through this tar pass.
-#   ./storage/config/database.json
-#                       the operator's saved engine choice, including a DSN
-#                       password when one is set. A fresh install has no file
-#                       to carry and an update must not replace the target's
-#                       choice, so the artifact never ships this one.
-#   ./storage/data|logs|cache|sessions|uploads
-#                       runtime state (SQLite files, sessions, article views).
-#                       The skeleton is recreated below; the databases are
-#                       rebuilt by migrate inside the dist.
-#   ./.lekalo ./.freebuff  local tool caches
-#   ./.agents ./.ai-factory ./.ai-factory.json ./openspec
-#                       agent tooling and the plan/spec tree: plans,
-#                       references, requirements and the factory config are how
-#                       this tree is BUILT, not how it runs. The factory runtime
-#                       and the skills are gitignored, `openspec/specs/` is
-#                       tracked, and both are excluded here on the `mago.toml`
-#                       argument — nothing in the artifact reads them
-#   ./lekalo* ./.gitignore  the Lekalo IR model and the repo's ignore rules are
-#                       how this tree is DEVELOPED, not how it runs
-EXCLUDES=(
-    "./dist"
-    "./releases"
-    "./.git"
-    "./.github"
-    "./tests"
-    "./fixtures"
-    "./themes"
-    "./Frontend"
-    "./vendor"
-    "./bin/build"
-    "./.env"
-    "./.env.*"
-    "./.lekalo"
-    "./.freebuff"
-    "./.agents"
-    "./.ai-factory"
-    "./.ai-factory.json"
-    "./openspec"
-    "./lekalo"
-    "./lekalo.lock"
-    "./.gitignore"
-    "./.php-cs-fixer.cache"
-    "./.php-cs-fixer.dist.php"
-    "./mago.toml"
-    "./toolchain.json"
-    "./.phpunit.result.cache"
-    "./.rector.cache"
-    "./Makefile"
-    "./composer.json"
-    "./composer.lock"
-    "./phpstan.neon"
-    "./phpunit.xml"
-    "./rector.php"
-    "./storage/config/database.json"
-    "./storage/data"
-    "./storage/logs"
-    "./storage/cache"
-    "./storage/sessions"
-    "./storage/uploads"
+# Everything else in the tree is build input: `adapters/` (the lekalo PHP
+# adapter phpstan scans), `deploy/` (server-config samples), `bin/` (the console
+# and hooks), `tests/`, `fixtures/`, `themes/`, `Frontend/` sources, `vendor/`,
+# `modules/` (the catalogue, unless --with-catalogue), `docs/`, `openspec/`, the
+# dev configs and every root markdown. None of it is read by a request, and a
+# deny-list had to name each one to keep it out; a path added to the tree later
+# shipped by default. The allow-list makes "not runtime" the default answer for
+# a new path.
+#
+# `bin/nativa` is still needed BY THE BUILD: it runs `migrate`, the seed import,
+# `settings:profile` and (--with-catalogue) `module:list` inside the artifact.
+# It is staged below and removed before the artifact is stamped and smoked,
+# except when --with-catalogue promises `module:add` on the target.
+COPY_PATHS=(
+    "public"
+    "src"
+    "config"
+    "LICENSE"
+    ".env.example"
 )
 
 # The runtime skeleton a fresh deployment needs (the same five directories
@@ -214,6 +181,9 @@ while [ $# -gt 0 ]; do
         --with-env)     WITH_ENV=true ;;
         --with-catalogue) WITH_CATALOGUE=true ;;
         --no-profile)   APPLY_PROFILE=false ;;
+        --seed)         SEED_DIR="${2:-}"; [ -n "$SEED_DIR" ] || fail "--seed needs a directory"; shift ;;
+        --users-from)   USERS_FROM="${2:-}"; [ -n "$USERS_FROM" ] || fail "--users-from needs a sqlite file"; shift ;;
+        --exclude-user) EXCLUDE_USERS+=("${2:-}"); [ -n "${2:-}" ] || fail "--exclude-user needs an e-mail"; shift ;;
         --to)           DIST_DIR="${2:-}"; [ -n "$DIST_DIR" ] || fail "--to needs a directory"; shift ;;
         --help|-h)      usage; exit 0 ;;
         *) fail "unknown argument: $1 (see --help)" ;;
@@ -222,14 +192,36 @@ while [ $# -gt 0 ]; do
 done
 
 # `--to` arrives relative to the caller and everything below compares it to
-# $ROOT, so resolve it once here. Same reason the tar exclude needs it: the
-# target can live INSIDE the tree (`--to releases/<date>` does), and tar then
-# reads the directory it is writing to — measured 2026-11-19, that copy ended
-# with "file changed as we read it" and a half-assembled artifact.
+# $ROOT, so resolve it once here. The target can live INSIDE the tree
+# (`--to releases/<date>` does), which is why the assembly copies named paths
+# instead of walking the tree: a build that reads the directory it writes to
+# is how a 2026-11-19 tar copy ended with "file changed as we read it" and a
+# half-assembled artifact.
 case "$DIST_DIR" in
     /*) ;;
     *) DIST_DIR="$ROOT/$DIST_DIR" ;;
 esac
+
+# The two input paths follow the same rule the repository's own scripts use:
+# a repo-relative path, resolved against $ROOT, or an absolute one. Both are
+# INPUTS: `--seed` is copied into the artifact and `--users-from` is read, so a
+# relative path must not depend on the caller's working directory.
+for input in SEED_DIR USERS_FROM; do
+    value="${!input}"
+    [ -n "$value" ] || continue
+    case "$value" in
+        /*) ;;
+        *) printf -v "$input" '%s' "$ROOT/$value" ;;
+    esac
+done
+
+if [ -n "$SEED_DIR" ] && [ ! -f "$SEED_DIR/manifest.json" ]; then
+    fail "--seed names no portable snapshot (no manifest.json): $SEED_DIR" 2
+fi
+
+if [ -n "$USERS_FROM" ] && [ ! -f "$USERS_FROM" ]; then
+    fail "--users-from names no sqlite database: $USERS_FROM" 2
+fi
 
 # --- Assets ------------------------------------------------------------------
 # `make assets` is the only build path (pnpm workspace under Frontend/packages).
@@ -264,22 +256,60 @@ rm -rf "$DIST_DIR"
 mkdir -p "$DIST_DIR"
 
 # --- Assemble ----------------------------------------------------------------
-# tar rather than rsync: it is already required by nothing else here, and its
-# --exclude semantics are the ones the list above is written against. Paths are
-# relative to the repo root so the exclude patterns read like the tree.
-step "Copying the tree (without: history, tests, Frontend sources, vendor, dev configs)"
-tar_args=( -C "$ROOT" )
-for path in "${EXCLUDES[@]}"; do
-    tar_args+=( --exclude="$path" )
+# A copy of the named paths, not tar over the whole tree: a path the tree grows
+# later is build input until someone adds it here. `cp -R` also keeps this
+# script's dependency set (bash + coreutils), and every file lands as a real
+# copy, which is what the deploy line below promises.
+step "Copying the runtime tree: ${COPY_PATHS[*]}"
+for path in "${COPY_PATHS[@]}"; do
+    [ -e "$ROOT/$path" ] || fail "the runtime path is missing from the source tree: $path" 1
+    cp -R "$ROOT/$path" "$DIST_DIR/$path"
 done
-[ "$WITH_CATALOGUE" = false ] && tar_args+=( --exclude="./modules" )
-# The target, for any `--to` that points inside the tree. `./dist` and
-# `./releases` are in the list above; this covers the rest (`--to build/x`).
-case "$DIST_DIR" in
-    "$ROOT"/*) tar_args+=( --exclude="./${DIST_DIR#"$ROOT"/}" ) ;;
-esac
 
-( cd "$ROOT" && tar "${tar_args[@]}" -cf - . ) | ( cd "$DIST_DIR" && tar -xf - )
+# --- Tests leave the artifact -------------------------------------------------
+# `src/` is copied wholesale, and every slice keeps its `tests/` beside its
+# classes, so a plain copy ships 195 test files a request never reads. They are
+# build input: they need PHPUnit, they open the developer's databases and a
+# server has nothing to run them with. Pruned here, before the catalogue
+# comparison below (which therefore excludes `tests/` on both sides) and before
+# the smoke test, so what the artifact is checked as is what it ships.
+step "Pruning test directories from the artifact (tests never run on a server)"
+test_dirs=()
+while IFS= read -r dir; do
+    [ -n "$dir" ] && test_dirs+=("$dir")
+done < <(find "$DIST_DIR/src" -type d -name tests -print | sort)
+for dir in "${test_dirs[@]:-}"; do
+    [ -n "$dir" ] || continue
+    rm -rf "$dir"
+done
+test_files=0
+while IFS= read -r file; do
+    [ -n "$file" ] || continue
+    rm -f "$file"
+    test_files=$((test_files + 1))
+done < <(find "$DIST_DIR" -type f -name '*Test.php' -print)
+echo "    removed:   ${#test_dirs[@]} tests/ director(ies), $test_files stray *Test.php file(s)"
+
+if [ "$WITH_CATALOGUE" = true ]; then
+    step "Copying the module catalogue (--with-catalogue)"
+    cp -R "$ROOT/modules" "$DIST_DIR/modules"
+fi
+
+step "Staging bin/nativa for the build (it leaves the artifact before it is finished)"
+mkdir -p "$DIST_DIR/bin"
+cp "$ROOT/bin/nativa" "$DIST_DIR/bin/nativa"
+chmod 755 "$DIST_DIR/bin/nativa"
+
+# Reported, not inferred from a missing directory: the source size of what the
+# allow-list keeps out, and the entries that actually arrived. `bin/` is not in
+# this sum because it is staged and removed rather than simply dropped.
+build_input=0
+for path in adapters deploy tests fixtures themes Frontend vendor modules docs openspec; do
+    [ -d "$ROOT/$path" ] || continue
+    build_input=$((build_input + $(du -sk "$ROOT/$path" | cut -f1)))
+done
+echo "    staged:    $(ls -A "$DIST_DIR" | sort | tr '\n' ' ') (bin/ is the build console)"
+echo "    left out:  ${build_input} KiB of build input (adapters, deploy, tests, fixtures, themes, Frontend, vendor, modules, docs, openspec)"
 
 # --- The two Modules trees ---------------------------------------------------
 # Reported, not assumed: how much of the catalogue is a second copy of what is
@@ -299,13 +329,13 @@ if [ "$WITH_CATALOGUE" = true ]; then
         installed="$(find "$DIST_DIR/src/Modules" -mindepth 1 -maxdepth 3 -type d -name "$name" -print -quit)"
         if [ -z "$installed" ] || [ ! -d "$installed" ]; then
             uninstalled=$((uninstalled + 1))
-        elif [ -n "$slice" ] && diff -rq "$slice" "$installed" >/dev/null 2>&1; then
+        elif [ -n "$slice" ] && diff -rq --exclude=tests --exclude='*Test.php' "$slice" "$installed" >/dev/null 2>&1; then
             identical=$((identical + 1))
         else
             drifted=$((drifted + 1))
             echo "    note: $name — installed copy DIFFERS from the catalogue"
         fi
-    done < <(php "$DIST_DIR/bin/cms" module:list | sed -n 's/^Catalogued ([0-9]*): //p' | tr ',' '\n' | sed 's/^ *//;s/ *$//')
+    done < <(php "$DIST_DIR/bin/nativa" module:list | sed -n 's/^Catalogued ([0-9]*): //p' | tr ',' '\n' | sed 's/^ *//;s/ *$//')
     echo "    $identical slice(s) byte-identical to the installed copy (a second copy of what runs)"
     echo "    $drifted drifted, $uninstalled not installed"
 else
@@ -329,24 +359,134 @@ for dir in "${CONTENT_DIRS[@]}"; do
 done
 
 # --- Environment -------------------------------------------------------------
-step "Writing the environment template"
-cp "$ROOT/.env.example" "$DIST_DIR/.env.example"
+# `.env.example` arrived with the allow-list; this step only turns it into a
+# `.env` on request, so the path has one owner.
+step "Finishing the environment template"
 if [ "$WITH_ENV" = true ]; then
-    cp "$ROOT/.env.example" "$DIST_DIR/.env"
+    cp "$DIST_DIR/.env.example" "$DIST_DIR/.env"
     echo "    .env written from .env.example — set APP_KEY and the database paths there"
+fi
+
+# --- Client seed staged into the artifact ------------------------------------
+# The snapshot a client port imports is not in this tree (the resp export copies
+# `bin/export/resp/database-seed` to `config/seed` in the exported repository),
+# so staging it is an explicit input rather than a lucky directory. It arrives
+# before the migration because `config/seed` is imported right after it, and it
+# stays in the artifact: the snapshot is what the site's content came from.
+if [ -n "$SEED_DIR" ]; then
+    step "Staging the database seed ($SEED_DIR → config/seed)"
+    rm -rf "$DIST_DIR/config/seed"
+    mkdir -p "$DIST_DIR/config/seed"
+    cp -R "$SEED_DIR/." "$DIST_DIR/config/seed/"
 fi
 
 # --- Migrate inside the dist -------------------------------------------------
 if [ "$SKIP_MIGRATE" = true ]; then
     step "Skipping migrate (--skip-migrate): the dist arrives with an empty schema"
 else
-    step "Migrating the dist (php bin/cms migrate — outside the source tree, on purpose)"
+    step "Migrating the dist (php bin/nativa migrate — outside the source tree, on purpose)"
     # The binary is selected BY PATH, not by cd: APP_BASE_PATH is
     # `dirname(__DIR__)` from src/init.php, so the databases this creates belong
     # to the artifact and never to the developer's storage/data/, whatever the
     # working directory happens to be.
-    if ! php "$DIST_DIR/bin/cms" migrate; then
+    if ! php "$DIST_DIR/bin/nativa" migrate; then
         fail "migrate failed inside the dist — the artifact would ship without a schema" 1
+    fi
+
+    # A client export ships its menu and form definitions as a portable
+    # snapshot. Apply it here, after the schema exists and before the smoke
+    # test, so the artifact is the site rather than a kernel default. The
+    # snapshot is optional: the kernel and the responsive.sk profiles do not
+    # carry one, and a dist without it keeps the migrator's defaults.
+    if [ -d "$DIST_DIR/config/seed" ]; then
+        step "Applying the client database seed (config/seed)"
+        if ! php "$DIST_DIR/bin/nativa" db:import "$DIST_DIR/config/seed" --force; then
+            fail "the client database seed could not be applied" 1
+        fi
+    fi
+
+    # Accounts, not content: `user:operator` is a console command and the
+    # artifact has no console, so a panel that ships an empty users table cannot
+    # be entered on the target at all. The flag is the one place a build reads
+    # the developer's storage, and every account it copies is printed, because
+    # a password hash leaving a laptop is a fact the build owes its reader.
+    if [ -n "$USERS_FROM" ]; then
+        step "Copying accounts from $USERS_FROM (the artifact carries no console)"
+        excluded="$(IFS=,; echo "${EXCLUDE_USERS[*]:-}")"
+        if ! php -r '
+            $source = new PDO("sqlite:" . $argv[1]);
+            $target = new PDO("sqlite:" . $argv[2]);
+            $target->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+            $skip = array_filter(array_map("trim", explode(",", $argv[3] ?? "")));
+
+            $section = $target->query("select name from sqlite_master where type = \"table\" and name = \"users\"")->fetchColumn();
+            if (false === $section) {
+                fwrite(STDERR, "the artifact has no users table: run the migration first\n");
+                exit(1);
+            }
+
+            $wanted = [];
+            foreach ($source->query("select id, email from users order by email") as $row) {
+                if (in_array(strtolower($row["email"]), array_map("strtolower", $skip), true)) {
+                    continue;
+                }
+                $wanted[$row["id"]] = $row["email"];
+            }
+
+            $target->beginTransaction();
+
+            foreach (["users", "roles", "permissions", "role_permissions", "user_roles"] as $table) {
+                $target->exec("delete from \"$table\"");
+            }
+
+            $columns = static function (PDO $db, string $table): array {
+                return array_column($db->query("pragma table_info(\"$table\")")->fetchAll(PDO::FETCH_ASSOC), "name");
+            };
+
+            $copy = static function (PDO $from, PDO $to, string $table, ?callable $keep = null) use ($columns): int {
+                $cols = $columns($to, $table);
+                $list = implode(",", array_map(static fn (string $c): string => "\"$c\"", $cols));
+                $insert = $to->prepare("insert into \"$table\" ($list) values (" . implode(",", array_fill(0, count($cols), "?")) . ")");
+                $rows = 0;
+
+                foreach ($from->query("select $list from \"$table\"") as $row) {
+                    $values = array_values(array_filter($row, "is_string", ARRAY_FILTER_USE_KEY));
+                    if (null !== $keep && !$keep($values, $cols)) {
+                        continue;
+                    }
+                    $insert->execute($values);
+                    $rows++;
+                }
+
+                return $rows;
+            };
+
+            $keepUser = static function (array $values, array $cols) use ($wanted): bool {
+                return in_array($values[array_search("id", $cols, true)], array_keys($wanted), false);
+            };
+
+            $copy($source, $target, "users", $keepUser);
+            foreach (["roles", "permissions", "role_permissions"] as $table) {
+                $copy($source, $target, $table);
+            }
+            $copy($source, $target, "user_roles", static function (array $values, array $cols) use ($wanted): bool {
+                return in_array($values[array_search("user_id", $cols, true)], array_keys($wanted), false);
+            });
+
+            $target->commit();
+
+            foreach ($wanted as $id => $email) {
+                $role = $target->prepare("select r.name from user_roles ur join roles r on r.id = ur.role_id where ur.user_id = ?");
+                $role->execute([$id]);
+                echo "    copied:    $email (" . ($role->fetchColumn() ?: "no role") . ")\n";
+            }
+
+            if ([] === $wanted) {
+                echo "    copied:    nobody, every account was excluded\n";
+            }
+        ' "$USERS_FROM" "$DIST_DIR/storage/data/users.db" "$excluded"; then
+            fail "the accounts could not be copied — the panel would ship unreachable" 1
+        fi
     fi
 fi
 
@@ -373,13 +513,25 @@ elif [ -f "$DIST_DIR/config/deploy.php" ]; then
     # ARTIFACT's config.db whatever the working directory is — the same rule the
     # migrate step above keeps. A refusal here is fatal: a build that prints the
     # site's name while shipping the kernel theme is worse than a failed build.
-    if ! php "$DIST_DIR/bin/cms" settings:profile --file="$DIST_DIR/config/deploy.php"; then
+    if ! php "$DIST_DIR/bin/nativa" settings:profile --file="$DIST_DIR/config/deploy.php"; then
         fail "the deployment profile could not be applied — the artifact would ship with the kernel defaults" 1
     fi
 
     PROFILE_APPLIED=true
 else
     step "No config/deploy.php — the artifact keeps the kernel defaults"
+fi
+
+# --- The build console leaves the artifact ----------------------------------
+# `bin/nativa` ran the steps above. The artifact is runtime-only, so it goes, and
+# an update on the target relies on the bootstrapper's idempotent first-request
+# migration instead of a console the artifact no longer carries. The one
+# exception is --with-catalogue, whose whole promise is `module:add` here.
+if [ "$WITH_CATALOGUE" = true ]; then
+    step "Keeping bin/nativa: --with-catalogue promises module:add on the target"
+else
+    step "Removing the build console: the artifact is runtime-only"
+    rm -rf "$DIST_DIR/bin"
 fi
 
 # --- Build metadata ----------------------------------------------------------
@@ -476,10 +628,17 @@ else
     # BODY is, because an empty registry and a degraded tree both answer 200 by
     # design (nothing registered is not "broken", and an unfinished tree is not
     # an outage), so 200 alone cannot tell "every probe passed" from "every
-    # probe silently disappeared". The body must therefore say `healthy` at the
-    # TOP level, list at least one check, and carry a healthy entry for every
-    # probe the module owns — a substring match would also accept the nested
-    # `"status":"healthy"` of one passing probe under a degraded top level.
+    # probe silently disappeared". The body must therefore list every probe the
+    # module owns and carry a healthy entry for each one — a substring match
+    # would also accept the nested `"status":"healthy"` of one passing probe
+    # under a degraded top level.
+    #
+    # The one accepted exception is the database probe's documented
+    # `degraded` answer when the artifact carries no module database to probe:
+    # a Health-only export has no migrator, and Health's own contract calls
+    # that an unfinished tree rather than an outage. The message must match
+    # exactly, and the top level must agree, so a failed migration or a
+    # missing bundle still fails here.
     #
     # This is also the only place the three probes meet the ARTIFACT's own
     # storage: they open its migrated databases, write into its storage/cache
@@ -505,11 +664,6 @@ else
                 exit(1);
             }
 
-            if (($payload["status"] ?? null) !== "healthy") {
-                fwrite(STDERR, "top-level status is " . ($payload["status"] ?? "(missing)") . "\n");
-                exit(1);
-            }
-
             $checks = $payload["checks"] ?? [];
 
             if (!is_array($checks) || [] === $checks) {
@@ -518,14 +672,35 @@ else
             }
 
             $names = [];
+            $databaseDegraded = false;
 
             foreach ($checks as $check) {
-                if (($check["status"] ?? null) !== "healthy") {
-                    fwrite(STDERR, ($check["name"] ?? "?") . " is " . ($check["status"] ?? "(missing)") . "\n");
-                    exit(1);
+                $name = $check["name"] ?? "";
+                $checkStatus = $check["status"] ?? null;
+
+                if ("healthy" === $checkStatus) {
+                    $names[] = $name;
+
+                    continue;
                 }
 
-                $names[] = $check["name"] ?? "";
+                if ("database" === $name && "degraded" === $checkStatus
+                    && "no module database found to probe" === ($check["message"] ?? null)) {
+                    $databaseDegraded = true;
+                    $names[] = $name;
+
+                    continue;
+                }
+
+                fwrite(STDERR, $name . " is " . ($checkStatus ?? "(missing)") . "\n");
+                exit(1);
+            }
+
+            $expected = $databaseDegraded ? "degraded" : "healthy";
+
+            if (($payload["status"] ?? null) !== $expected) {
+                fwrite(STDERR, "top-level status is " . ($payload["status"] ?? "(missing)") . ", expected " . $expected . "\n");
+                exit(1);
             }
 
             $missing = array_diff(["database", "filesystem", "dist"], $names);
@@ -571,6 +746,11 @@ fi
 #     both ways: the artifact with DB_* on an empty directory is a 500, and the
 #     very same artifact with the marker removed is a 200 (the first request
 #     re-runs migrate and writes the marker where it belongs).
+#
+#     Since then the bootstrapper checks the claim instead of trusting the
+#     file (`Bootstrapper::isMigrated()`): a marker whose databases are
+#     absent is ignored and the idempotent run happens. The purge stays,
+#     because the claim belongs to the host that runs the artifact.
 #   storage/cache/pages/ + storage/logs/ — HTML the smoke rendered here and the
 #     build's own log lines. Runtime state a host should not inherit, and
 #     neither is a schema the host needs.
@@ -584,11 +764,12 @@ done
 step "Setting permissions"
 find "$DIST_DIR" -type d -exec chmod 755 {} \;
 find "$DIST_DIR" -type f -exec chmod 644 {} \;
-# bin/ is the executable half of the artifact and the blanket 644 above just
-# stripped it: bin/cms manages modules on the server, bin/git-hooks/* are
-# hooks a checkout installs. Restoring one file (the old shape) left the hooks
-# non-executable — every file under bin/ is a program by definition.
-find "$DIST_DIR/bin" -type f -exec chmod 755 {} \;
+# bin/ exists only for --with-catalogue, and the blanket 644 above just stripped
+# it: bin/nativa is a program, and without the executable bit `php bin/nativa` still
+# works but `./bin/nativa` does not.
+if [ -d "$DIST_DIR/bin" ]; then
+    find "$DIST_DIR/bin" -type f -exec chmod 755 {} \;
+fi
 
 # storage/ must be WRITABLE BY THE WEB SERVER, and the blanket 755 above is
 # what made the deployed artifact 500: a deploy runs as one user (rsync as
@@ -628,10 +809,13 @@ else
     echo "  identity:   kernel defaults (theme=kernel, site_name=Nativa PHP Core)"
 fi
 if [ "$WITH_CATALOGUE" = true ]; then
-    echo "  modules/:   catalogue INCLUDED (--with-catalogue) — slices exist twice, see above"
+    echo "  modules/:   catalogue INCLUDED (--with-catalogue), slices exist twice, see above"
+    echo "  console:    bin/nativa KEPT (--with-catalogue: module:add works here)"
 else
-    echo "  modules/:   not shipped — the artifact runs what is installed; no second copy"
+    echo "  modules/:   not shipped, the artifact runs what is installed; no second copy"
+    echo "  console:    absent, bin/nativa was the build's tool (no php bin/nativa on the target)"
 fi
+echo "  top level:  $(ls -A "$DIST_DIR" | sort | tr '\n' ' ')"
 echo ""
 echo "  Deploy with:"
 echo "    rsync -az --delete $DIST_DIR/ user@host:/var/www/nativa-php-core/"

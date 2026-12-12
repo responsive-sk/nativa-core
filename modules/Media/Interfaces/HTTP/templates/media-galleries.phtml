@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types = 1);
+
+/**
+ * Rendered via Modules\Core\Application\Services\View\ViewRenderer.
+ * Variables are provided by the caller; $this is not available.
+ */
+
+if (!isset($viewRendererGuard)) {
+    throw new \RuntimeException('Template must be rendered via ViewRenderer.');
+}
+
+?>    <div class="m-card">
+        <h2 class="m-heading">Create gallery</h2>
+        <form class="m-form" method="post" action="<?php echo $url('media.gallery-create'); ?>">
+            <?php echo $csrf . "\n"; ?>
+            <div class="m-field">
+                <label for="gallery_title">Title</label>
+                <input type="text" id="gallery_title" name="title" maxlength="160" required>
+            </div>
+            <div class="m-field">
+                <label for="gallery_slug">Slug</label>
+                <input type="text" id="gallery_slug" name="slug" maxlength="80"
+                       pattern="[a-z0-9][a-z0-9-]{0,79}" required>
+                <p class="m-hint">Lowercase letters, digits and dashes. A page embeds it as
+                    <code>{{gallery:slug}}</code>.</p>
+            </div>
+            <div>
+                <button class="m-btn m-btn-primary" type="submit">Create gallery</button>
+            </div>
+        </form>
+    </div>
+    <div class="m-card m-card-flush">
+        <table class="m-table">
+            <thead>
+                <tr>
+                    <th>Gallery</th>
+                    <th>Photos</th>
+                    <th>Embed</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody><?php echo $rows; ?></tbody>
+        </table>
+    </div>
+    <?php echo $toast; ?>

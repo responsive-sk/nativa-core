@@ -4,15 +4,16 @@ declare(strict_types = 1);
 
 namespace Modules\Site\Interfaces\HTTP;
 
-use Themes\AssetManager;
-use Shell\AsHomepageSurface;
-use Shell\Homepage;
-use Shell\HomepageSurface;
-use Shell\PageContext;
+use Modules\Core\Application\Services\AssetManager;
+use Modules\Core\Application\Services\HomepageSectionRegistry;
+use Modules\Core\Infrastructure\Attributes\AsHomepageSurface;
+use Modules\Core\Domain\Homepage;
+use Modules\Core\Domain\Slug;
+use Modules\Core\Domain\Contracts\HomepageSurface;
+use Modules\Core\Interfaces\HTTP\PageContext;
 use Modules\ContentLocale\Interfaces\HTTP\ContentLocaleServices;
+use Modules\Site\Application\SiteAssets;
 use Modules\Site\Application\SiteCopy;
-use View\InlineCss;
-use View\InlineJs;
 
 /**
  * SiteHomepageSurface — the landing page this site owns, not the framework's.
@@ -82,6 +83,7 @@ final class SiteHomepageSurface implements HomepageSurface
                 link: is_array($copy['audience']['link'] ?? null) ? $copy['audience']['link'] : null,
             )
             . self::stack($copy, $context)
+            . self::kernel($copy)
             . self::contact($copy)
             . '</div>';
     }
@@ -91,6 +93,26 @@ final class SiteHomepageSurface implements HomepageSurface
      */
     private static function hero(array $copy, PageContext $context): string
     {
+        // A module may own the opening band (`#[AsHomepageSection]`). The
+        // landing keeps its own hero as the floor: no section, an empty
+        // answer, or a section that throws all leave the site's band in
+        // place. The throw is logged and swallowed, because a decoration
+        // must not turn the front door into a 500.
+        $section = HomepageSectionRegistry::hero();
+
+        if (null !== $section) {
+            try {
+                $html = $section->render($context);
+            } catch (\Throwable $e) {
+                error_log('[site] homepage section skipped: ' . $e->getMessage());
+                $html = null;
+            }
+
+            if (is_string($html) && '' !== trim($html)) {
+                return $html;
+            }
+        }
+
         $blogHref = self::blogHref($context);
 
         return '<section class="site-hero">'
@@ -271,7 +293,8 @@ final class SiteHomepageSurface implements HomepageSurface
 
         $html .= '</div>'
             . '<span class="site-band__dots site-band__dots--right" aria-hidden="true"></span>'
-            . '</div>';
+            . '</div>'
+            . self::stackEdges($copy);
 
         // The one number in this section, and it is about THIS page: a measured
         // sentence is the only kind of performance claim the copy is allowed to
@@ -287,6 +310,107 @@ final class SiteHomepageSurface implements HomepageSurface
     }
 
     /**
+     * The boundaries between the stack's groups, as one chip per edge.
+     *
+     * The figure draws the same entries, and this row does not wait for the
+     * bundle: a tree without `public/dist/<theme>/` still says where the cut
+     * is. The pair is resolved through `groupIndex()`, the same map the figure
+     * uses, so a chip cannot name a part the copy does not have.
+     *
+     * @param array<string, mixed> $copy
+     */
+    private static function stackEdges(array $copy): string
+    {
+        $index = self::groupIndex($copy);
+        $boundaries = is_array($copy['stack']['edges'] ?? null) ? $copy['stack']['edges'] : [];
+        $items = '';
+
+        foreach ($boundaries as $edge) {
+            if (!is_array($edge)) {
+                continue;
+            }
+
+            $from = is_string($edge['from'] ?? null) ? $edge['from'] : '';
+            $to = is_string($edge['to'] ?? null) ? $edge['to'] : '';
+            $label = is_string($edge['label'] ?? null) ? trim($edge['label']) : '';
+
+            if (!isset($index[$from], $index[$to]) || '' === $label) {
+                continue;
+            }
+
+            $items .= '<li class="site-stack__edge">'
+                . '<span class="site-stack__edge-from">' . self::e($from) . '</span>'
+                . '<span class="site-stack__edge-arrow" aria-hidden="true">' . "\u{2192}" . '</span>'
+                . '<span class="site-stack__edge-to">' . self::e($to) . '</span>'
+                . '<span class="site-stack__edge-label">' . self::e($label) . '</span>'
+                . '</li>';
+        }
+
+        return '' === $items ? '' : '<ul class="site-stack__edges">' . $items . '</ul>';
+    }
+
+    /**
+     * The group titles as Mermaid node ids: `Backend` is `g0`.
+     *
+     * One map for the chips and the figure, so the two renderers cannot draw
+     * different parts.
+     *
+     * @param array<string, mixed> $copy
+     * @return array<string, string>
+     */
+    private static function groupIndex(array $copy): array
+    {
+        $index = [];
+
+        foreach (is_array($copy['stack']['groups'] ?? null) ? $copy['stack']['groups'] : [] as $position => $group) {
+            if (!is_array($group)) {
+                continue;
+            }
+
+            $title = trim((string) ($group['title'] ?? ''));
+
+            if ('' !== $title) {
+                $index[$title] = 'g' . $position;
+            }
+        }
+
+        return $index;
+    }
+
+    /**
+     * The kernel note: what the themes in this tree sit on.
+     *
+     * The words live in `SiteCopy` per locale, so the landing and the gallery
+     * home state one sentence each in their own language rather than two
+     * translations that can drift. The section is skipped when the copy is
+     * empty, because a band with a title and no sentence is furniture.
+     *
+     * @param array<string, mixed> $copy
+     */
+    private static function kernel(array $copy): string
+    {
+        $text = self::text($copy, 'kernel_note', 'text');
+
+        if ('' === $text) {
+            return '';
+        }
+
+        $link = is_array($copy['kernel_note']['link'] ?? null) ? $copy['kernel_note']['link'] : [];
+        $href = is_string($link['href'] ?? null) ? $link['href'] : '';
+        $label = is_string($link['label'] ?? null) ? $link['label'] : '';
+
+        return '<section class="site-section" id="jadro">'
+            . self::head(
+                self::text($copy, 'kernel_note', 'label'),
+                self::text($copy, 'kernel_note', 'title'),
+                $text,
+            )
+            . ('' === $href || '' === $label ? '' : '<p class="site-section__more">'
+                . '<a href="' . self::e($href) . '">' . self::e($label) . '</a></p>')
+            . '</section>';
+    }
+
+    /**
      * The stack as one picture: a Mermaid flowchart built from the SAME copy
      * array the list below it renders, so the drawing and the text cannot
      * disagree about what the tree is.
@@ -297,7 +421,9 @@ final class SiteHomepageSurface implements HomepageSurface
      * the section exactly as it did before this existed. Mermaid is 600 kB of
      * gzip: the figure carries the source in `data-mermaid`, and the inline
      * module imports the chunk only when the figure nears the viewport, so the
-     * landing's first paint keeps its measured request count.
+     * landing's first paint keeps its measured request count. The boundaries
+     * the copy names are drawn as dotted arrows between the group nodes: the
+     * tree says where a part sits, the dots say where the cut is.
      *
      * @param array<string, mixed> $copy
      */
@@ -322,7 +448,7 @@ final class SiteHomepageSurface implements HomepageSurface
             . ('' === $caption ? '' : '<figcaption class="site-diagram__caption">' . self::e($caption) . '</figcaption>')
             . '</figure>'
             . '<script type="module" nonce="__CSP_NONCE_PLACEHOLDER__">'
-            . InlineJs::file('Modules/Site/Interfaces/HTTP/assets/scripts/homepage-diagram.js')
+            . (new SiteAssets())->diagramScript()
             . '</script>';
     }
 
@@ -376,6 +502,29 @@ final class SiteHomepageSurface implements HomepageSurface
                 $nodes[] = $lineNode . '["' . $lineTitle . '"]';
                 $edges[] = '  ' . $groupNode . ' --> ' . $lineNode;
             }
+        }
+
+        // The boundaries the copy names, dotted: the tree says where a part
+        // sits, the dotted edge says where the cut is. A title the copy does
+        // not have is skipped here, and `everyEdgeNamesAGroup` fails on it
+        // before this loop can hide it.
+        $ids = self::groupIndex($copy);
+        $boundaries = is_array($copy['stack']['edges'] ?? null) ? $copy['stack']['edges'] : [];
+
+        foreach ($boundaries as $edge) {
+            if (!is_array($edge)) {
+                continue;
+            }
+
+            $from = is_string($edge['from'] ?? null) ? $edge['from'] : '';
+            $to = is_string($edge['to'] ?? null) ? $edge['to'] : '';
+            $label = is_string($edge['label'] ?? null) ? self::label($edge['label']) : '';
+
+            if (!isset($ids[$from], $ids[$to]) || '' === $label) {
+                continue;
+            }
+
+            $edges[] = '  ' . $ids[$from] . ' -.->|' . $label . '| ' . $ids[$to];
         }
 
         if ([] === $edges) {
@@ -448,7 +597,7 @@ final class SiteHomepageSurface implements HomepageSurface
     private static function tagHref(string $blog, mixed $tag): string
     {
         return is_string($tag) && '' !== trim($tag)
-            ? $blog . '/tags/' . rawurlencode($tag)
+            ? $blog . '/tags/' . Slug::segment($tag)
             : '';
     }
 
@@ -576,7 +725,7 @@ final class SiteHomepageSurface implements HomepageSurface
     private static function stylesheet(): string
     {
         return '<style nonce="__CSP_NONCE_PLACEHOLDER__">' . "\n"
-            . InlineCss::file('Modules/Site/Interfaces/HTTP/assets/styles/homepage.css')
+            . (new SiteAssets())->homepageCss()
             . '</style>';
     }
 }

@@ -12,12 +12,12 @@ use PhpCsFixer\Finder;
  * files) — scoped to the code THIS repo owns and may restyle:
  *
  *   - `src/Modules/Core` + `src/Modules/Database` (the kernel slice),
- *     `src/Discovery`, `src/Seo`, `src/Shell`, `src/Themes`, `src/View`, `bin`, `public`, `tests`, plus the HTTP composition root
+ *     `src/Modules/Core`, `src/Modules/Database`, `bin`, `public`, `tests`, plus the HTTP composition root
  *     `src/http.php`. That is the same scope `phpstan.neon` analyses; `public/`
  *     is also the entry point `bin/build/extract-kernel.sh --check` compares.
  *     Upstream's finder covered all of `src/`; this tree's
  *     `src/Modules/*` also holds INSTALLED module slices, which are operator
- *     state (gitignored, present only where someone ran `bin/cms module:add`).
+ *     state (gitignored, present only where someone ran `bin/nativa module:add`).
  *     Scanning those would make the gate's verdict depend on what is installed:
  *     green on a fresh clone, red on a workstation.
  *   - `modules/` is NOT scanned, deliberately. That directory is the committed
@@ -34,11 +34,6 @@ $finder = Finder::create()
     ->in([
         __DIR__ . '/src/Modules/Core',
         __DIR__ . '/src/Modules/Database',
-        __DIR__ . '/src/Discovery',
-        __DIR__ . '/src/Seo',
-        __DIR__ . '/src/Shell',
-        __DIR__ . '/src/Themes',
-        __DIR__ . '/src/View',
         __DIR__ . '/bin',
         __DIR__ . '/public',
         __DIR__ . '/tests',

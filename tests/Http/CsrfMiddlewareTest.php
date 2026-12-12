@@ -4,11 +4,13 @@ declare(strict_types = 1);
 
 namespace Tests\Http;
 
+use Modules\Core\Infrastructure\Env;
 use Modules\Core\Infrastructure\Http\Request;
 use Modules\Core\Infrastructure\Http\Response;
 use Modules\Core\Interfaces\HTTP\Middleware\CsrfMiddleware;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\AppEnvironment;
 
 /**
  * CsrfMiddlewareTest — audit finding #7: the gate validated the token and
@@ -60,7 +62,7 @@ final class CsrfMiddlewareTest extends TestCase
     {
         $_SESSION = [];
 
-        putenv('TRUSTED_HOSTS');
+        AppEnvironment::restore();
 
         parent::tearDown();
     }
@@ -207,7 +209,10 @@ final class CsrfMiddlewareTest extends TestCase
     #[Test]
     public function aForgedHostCannotMakeACrossSiteRequestLookSameSite(): void
     {
-        putenv('TRUSTED_HOSTS=example.test');
+        // putenv() alone loses to the allowlist the .env layer cached at boot;
+        // AppEnvironment::set writes every layer Env::get() reads.
+        AppEnvironment::set('TRUSTED_HOSTS', 'example.test');
+        self::assertSame('example.test', Env::get('TRUSTED_HOSTS'), 'The test must see its own allowlist.');
 
         $response = $this->dispatch($this->post(
             ['host' => 'evil.test', 'origin' => 'https://evil.test'],
@@ -263,6 +268,90 @@ final class CsrfMiddlewareTest extends TestCase
         );
 
         self::assertSame('reached', (string) $this->dispatch($request)->getContent());
+    }
+
+    /**
+     * The NATIVELLA runtime's own event request: it has no session and carries
+     * no token, and only the runtime can set the `NATIVELLA_INTERNAL` server
+     * variable. The event route decides what happens next; this gate lets it
+     * through instead of refusing every native event with 403.
+     */
+    #[Test]
+    public function theNativellaRuntimePostsWithoutAToken(): void
+    {
+        $request = Request::create(
+            'POST',
+            '/_nativella/event',
+            server: ['NATIVELLA_INTERNAL' => '1'],
+        );
+
+        self::assertSame('reached', (string) $this->dispatch($request)->getContent());
+    }
+
+    /**
+     * The exemption is a server variable, not a header: a page that sends
+     * `NATIVELLA_INTERNAL` produces `HTTP_NATIVELLA_INTERNAL`, which this gate
+     * does not read, so the request is still judged on its token.
+     */
+    #[Test]
+    public function aPageCannotClaimToBeTheRuntime(): void
+    {
+        $request = Request::create(
+            'POST',
+            '/_nativella/event',
+            headers: ['nativella-internal' => '1', 'NATIVELLA_INTERNAL' => '1'],
+        );
+
+        $response = $this->dispatch($request);
+
+        self::assertSame(403, $response->getStatusCode());
+        self::assertSame('CSRF token validation failed', (string) $response->getContent());
+    }
+
+    /**
+     * The body PHP drops: a POST larger than `post_max_size` arrives with no
+     * `$_POST` and no `$_FILES`, so the token is gone for a reason the session
+     * knows nothing about. The refusal names the limit instead of the token.
+     *
+     * The check is driven by `post_max_size` rather than by a number this test
+     * picks, so it holds on any server. An unlimited limit cannot drop a body,
+     * and then there is nothing to assert.
+     */
+    #[Test]
+    public function anOversizedPostSaysWhyItCarriesNoToken(): void
+    {
+        if (0 === (int) ini_get('post_max_size')) {
+            self::markTestSkipped('post_max_size is unlimited here, so no body is dropped.');
+        }
+
+        $request = $this->post(
+            [
+                'host'           => 'example.test',
+                'origin'         => 'https://example.test',
+                'content-length' => '999999999',
+            ],
+            [],
+        );
+
+        $response = $this->dispatch($request);
+
+        self::assertSame(403, $response->getStatusCode());
+        self::assertStringContainsString('post_max_size', (string) $response->getContent());
+    }
+
+    /**
+     * A POST that fits keeps the sentence every existing probe and integration
+     * already reads, whatever its size.
+     */
+    #[Test]
+    public function aPostThatFitsStillFailsOnTheToken(): void
+    {
+        $request = $this->post(
+            ['host' => 'example.test', 'origin' => 'https://example.test', 'content-length' => '120'],
+            [],
+        );
+
+        self::assertSame('CSRF token validation failed', (string) $this->dispatch($request)->getContent());
     }
 
     private function dispatch(Request $request): Response

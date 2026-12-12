@@ -154,7 +154,7 @@ final class BulkDeleteAction
     {
         if ($deleted <= 0) {
             return $skipped > 0
-                ? sprintf('Deleted nothing — %d %s you do not own', $skipped, $entity)
+                ? sprintf('Deleted nothing: %d %s you do not own', $skipped, $entity)
                 : 'No items deleted';
         }
 

@@ -16,7 +16,7 @@ use Modules\Database\Infrastructure\Persistence\SqlDialect;
  * authoritative for the retry count), failed_jobs (exhausted or
  * unroutable rows with the error that sank them). Every statement is
  * idempotent (CREATE TABLE IF NOT EXISTS), so re-running via
- * `bin/cms migrate` is safe.
+ * `bin/nativa migrate` is safe.
  *
  * Payloads are JSON-encoded handler args; ids are 32-char hex
  * (`bin2hex(random_bytes(16))`, the tree convention).

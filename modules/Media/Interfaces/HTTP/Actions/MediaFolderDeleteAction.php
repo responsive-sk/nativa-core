@@ -13,7 +13,7 @@ use Modules\Core\Interfaces\HTTP\Attributes\Route;
 use Modules\Core\Interfaces\HTTP\ResolvesRouteUrls;
 use Modules\Database\Infrastructure\Persistence\DatabaseConnectionManager;
 use Modules\Database\Infrastructure\Persistence\UnitOfWork;
-use Modules\Media\Interfaces\HTTP\MediaFolderResponses;
+use Modules\Media\Interfaces\HTTP\MediaWriteResponses;
 use Modules\Media\Interfaces\HTTP\MediaServices;
 
 /**
@@ -51,7 +51,12 @@ final class MediaFolderDeleteAction
         );
 
         if (!$outcome->ok) {
-            return MediaFolderResponses::refusal($this->router(), $request, $outcome->error(), $path);
+            return MediaWriteResponses::refusal(
+                $request,
+                $outcome->error(),
+                $this->url('media.index'),
+                ['folder' => $path],
+            );
         }
 
         $deleted = $outcome->context['deleted'];
@@ -72,10 +77,10 @@ final class MediaFolderDeleteAction
             $request->getClientIp(),
         );
 
-        return MediaFolderResponses::success(
-            $this->router(),
+        return MediaWriteResponses::success(
             $request,
             sprintf('Folder %s deleted (%d file(s)).', $path, $deleted),
+            $this->url('media.index'),
         );
     }
 

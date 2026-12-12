@@ -4,12 +4,12 @@ declare(strict_types = 1);
 
 namespace Modules\Cardboard\Interfaces\HTTP;
 
-use View\InlineJs;
+use Modules\Core\Application\Services\View\InlineJs;
 
-use View\ViewRenderer;
+use Modules\Core\Application\Services\View\ViewRenderer;
 use Modules\Core\Infrastructure\Paths\AppPaths;
 use Modules\Core\Interfaces\HTTP\Middleware\CsrfMiddleware;
-use Shell\ShellContextProviderRegistry;
+use Modules\Core\Application\Services\ShellContextProviderRegistry;
 use Modules\Core\Kernel\Contracts\RouterInterface;
 
 /**
@@ -99,25 +99,44 @@ final class CompactLayout
                 continue;
             }
 
-            $buttonActive = $item['is_expanded'] ? ' m-nav__link--active' : '';
-            $html .= '<div class="m-nav__group" data-compact-group="' . CardboardLayout::e($item['id']) . '">'
-                . '<button type="button" class="m-nav__link m-nav__link--group' . $buttonActive . '"'
-                . ' aria-haspopup="true" aria-expanded="false">'
-                . CardboardLayout::e($item['label'])
-                . '<svg class="m-nav__chevron" xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>'
-                . '</button>'
-                . '<div class="m-nav__dropdown">';
-
-            foreach ($children as $child) {
-                $childActive = self::linkActive($child, $activeSection);
-                $html .= '<a class="m-nav__link m-nav__link--child' . $childActive . '" href="' . CardboardLayout::e($child['href']) . '">'
-                    . CardboardLayout::e($child['label']) . '</a>';
-            }
-
-            $html .= '</div></div>';
+            $html .= self::navGroupHtml($item, $activeSection);
         }
 
         return $html;
+    }
+
+    /**
+     * One group and its dropdown. A child that has children
+     * of its own is a group again, one level in: recursing is
+     * what keeps a nested group reachable instead of dropping
+     * its links the way the one-level walk did.
+     *
+     * @param array{id: string, label: string, href: string, children: list<array{id: string, label: string, href: string, children: array}>, is_expanded: bool} $item
+     */
+    private static function navGroupHtml(array $item, string $activeSection): string
+    {
+        $buttonActive = $item['is_expanded'] ? ' m-nav__link--active' : '';
+        $html = '<div class="m-nav__group" data-compact-group="' . CardboardLayout::e($item['id']) . '">'
+            . '<button type="button" class="m-nav__link m-nav__link--group' . $buttonActive . '"'
+            . ' aria-haspopup="true" aria-expanded="false">'
+            . CardboardLayout::e($item['label'])
+            . '<svg class="m-nav__chevron" xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>'
+            . '</button>'
+            . '<div class="m-nav__dropdown">';
+
+        foreach ($item['children'] as $child) {
+            if ([] !== $child['children']) {
+                $html .= self::navGroupHtml($child, $activeSection);
+
+                continue;
+            }
+
+            $childActive = self::linkActive($child, $activeSection);
+            $html .= '<a class="m-nav__link m-nav__link--child' . $childActive . '" href="' . CardboardLayout::e($child['href']) . '">'
+                . CardboardLayout::e($child['label']) . '</a>';
+        }
+
+        return $html . '</div></div>';
     }
 
     /**

@@ -8,23 +8,24 @@ use Modules\Blog\Application\BlogServices;
 use Modules\Blog\Application\Services\BlogArticleHelper;
 use Modules\Blog\Application\Services\BlogArticlesService;
 use Modules\Blog\Domain\Entities\Article;
-use Modules\Markdown\Application\Services\MarkdownRenderer;
 use Modules\Blog\Application\Services\StructuredDataService;
+use Modules\Blog\Application\Services\TaxonomyUrl;
 use Modules\Core\Infrastructure\Http\Request;
 use Modules\Core\Infrastructure\Http\Response;
 use Modules\Core\Interfaces\HTTP\Attributes\Route;
-use Themes\FrontendLayout;
-use Themes\PageSurface;
-use Shell\PageContext;
-use Themes\ThemeKernel;
-use Themes\ThemeResolver;
+use Modules\Core\Interfaces\HTTP\ErrorPageRenderer;
+use Modules\Core\Interfaces\HTTP\FrontendLayout;
+use Modules\Core\Domain\PageSurface;
+use Modules\Core\Interfaces\HTTP\PageContext;
+use Modules\Core\Interfaces\HTTP\ThemeKernel;
+use Modules\Core\Interfaces\HTTP\ThemeResolver;
 use Modules\Locales\Interfaces\HTTP\LocalesServices;
 
 /**
  * Blog categories — category grid index (/blog/categories) and
  * category-filtered article list (/blog/categories/{category}).
  *
- * Category URLs use the MarkdownRenderer slug convention (diacritics
+ * Category URLs use the kernel slug convention (diacritics
  * folded). Both pages are search-like surfaces: noindex + no canonical.
  * Theme-aware: moonshine renders the card grid + sidebar, starter a simple
  * heading + card grid.
@@ -74,13 +75,13 @@ final class BlogCategoriesAction
 
         $articles = [];
         foreach ($this->articles($locale) as $article) {
-            if ('' !== $article->category && strtolower($category) === MarkdownRenderer::slugify($article->category)) {
+            if ('' !== $article->category && TaxonomyUrl::matches($category, $article->category)) {
                 $articles[] = $article;
             }
         }
 
         if ([] === $articles) {
-            return $this->notFound($request->getPathInfo(), $theme);
+            return $this->notFound($request->getPathInfo());
         }
 
         [$page, $totalPages, $pageArticles] = BlogArticleHelper::paginate(
@@ -149,16 +150,17 @@ final class BlogCategoriesAction
         return [$categories, $counts];
     }
 
-    private function notFound(string $currentPath, string $theme): Response
+    /**
+     * Theme-aware, like every other 404 in the app: the renderer resolves the
+     * theme from the path and asks it for its own error block.
+     */
+    private function notFound(string $currentPath): Response
     {
-        $content = '<section class="st-hero">'
-            . '<h1 class="st-hero__title">Category not found</h1>'
-            . '<p class="st-hero__subtitle">No articles belong to this category.</p>'
-            . '</section>';
-
-        return Response::html(
-            FrontendLayout::render('Not Found — ' . BlogServices::brandSuffix(), $content, currentPath: $currentPath, noindex: true),
+        return ErrorPageRenderer::response(
             404,
+            'Not Found',
+            'No articles belong to this category.',
+            $currentPath,
         );
     }
 

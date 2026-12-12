@@ -4,19 +4,21 @@ declare(strict_types = 1);
 
 namespace Modules\Themes\Nativa\Theme;
 
-use View\InlineJs;
+use Modules\Core\Application\Services\View\InlineJs;
 
 use Modules\Core\Domain\MarkRoutePolicy;
-use Shell\ShellNavItem;
-use Themes\ThemeSetting;
+use Modules\Core\Domain\AgentSearchTool;
+use Modules\Core\Domain\ShellNavItem;
+use Modules\Core\Domain\Slug;
+use Modules\Core\Domain\ThemeSetting;
 use Modules\ContentLocale\Interfaces\HTTP\ContentLocaleServices;
-use Shell\PageContext;
-use Shell\ShellContext;
-use Themes\AuthPageTheme;
-use Themes\DocsPageTheme;
-use Themes\FrontendLayout;
-use Themes\ThemeModule;
-use Themes\ThemeSettings;
+use Modules\Core\Interfaces\HTTP\PageContext;
+use Modules\Core\Interfaces\HTTP\ShellContext;
+use Modules\Core\Domain\Contracts\AuthPageTheme;
+use Modules\Core\Domain\Contracts\DocsPageTheme;
+use Modules\Core\Interfaces\HTTP\FrontendLayout;
+use Modules\Core\Domain\Contracts\ThemeModule;
+use Modules\Core\Domain\Contracts\ThemeSettings;
 
 /**
  * NativaTheme — the house theme: Griffe's restraint, Boson's coverage.
@@ -69,10 +71,26 @@ final class NativaTheme implements AuthPageTheme, DocsPageTheme, ThemeModule, Th
         return 'nativa';
     }
 
-    /** @return list<string> src/-relative, resolved by InlineCss */
+    /**
+     * Two sheets, and both are inlined on every page.
+     *
+     * `nativa.css` is the design a person edits. `nativa-form.css` is the
+     * generated form block: the Forms module builds its classes from this
+     * theme's `na-` prefix, so the block is spelled per theme and a generator
+     * owns it. They stay apart because one is written and one is produced; a
+     * generated body inside a hand-written file would be overwritten by the
+     * next run of `bin/generate/generate-form-css.mjs`.
+     *
+     * @return list<string> src/-relative, resolved by InlineCss
+     */
     public function criticalCss(?string $surface = null): array
     {
-        return FrontendLayout::themeCriticalCss(['Modules/Nativa/assets/critical/nativa.css'], $surface);
+        return FrontendLayout::themeCriticalCss([
+            'Modules/Nativa/assets/critical/nativa.css',
+            'Modules/Nativa/assets/critical/nativa-form.css',
+            'Modules/Nativa/assets/critical/nativa-comments.css',
+            'Modules/Nativa/assets/critical/nativa-questions.css',
+        ], $surface);
     }
 
     /**
@@ -86,7 +104,7 @@ final class NativaTheme implements AuthPageTheme, DocsPageTheme, ThemeModule, Th
      */
     public function themeInitScript(): string
     {
-        $script = InlineJs::file('Themes/assets/scripts/theme-init.js');
+        $script = InlineJs::file('Modules/Core/Interfaces/HTTP/assets/scripts/theme-init.js');
 
         return '' === $script ? '' : '<script nonce="__CSP_NONCE_PLACEHOLDER__">' . $script . '</script>';
     }
@@ -246,7 +264,11 @@ final class NativaTheme implements AuthPageTheme, DocsPageTheme, ThemeModule, Th
         $cover = '' !== $context->coverUrl ? $context->coverUrl : $context->coverImage;
 
         if ('' !== $cover) {
-            $article .= '<img class="na-article__cover" src="' . self::e($cover) . '" alt="' . self::e($context->coverAlt) . '">';
+            // `data-lightbox-link` is the shared lightbox's opt-in: the anchor
+            // serves the full image without JS, and opens the overlay with it.
+            $article .= '<a data-lightbox-link href="' . self::e($cover) . '">'
+                . '<img class="na-article__cover" src="' . self::e($cover) . '" alt="' . self::e($context->coverAlt) . '">'
+                . '</a>';
         }
 
         $article .= '<div class="na-article__body">' . $context->bodyHtml . '</div>';
@@ -609,7 +631,7 @@ final class NativaTheme implements AuthPageTheme, DocsPageTheme, ThemeModule, Th
             }
 
             $chips .= '<a class="na-chip' . ($term === $active ? ' na-chip--active' : '') . '"'
-                . ' href="/blog/' . $kind . '/' . self::e($term) . '">'
+                . ' href="/blog/' . $kind . '/' . Slug::segment($term) . '">'
                 . self::e($label) . '</a>';
         }
 
@@ -626,10 +648,13 @@ final class NativaTheme implements AuthPageTheme, DocsPageTheme, ThemeModule, Th
     private static function searchForm(PageContext $context, string $query): string
     {
         return '<form class="na-search" role="search" method="get" action="'
-            . self::e(self::blogBase($context)) . '">'
+            . self::e(self::blogBase($context)) . '"'
+            . ' toolname="' . AgentSearchTool::NAME . '"'
+            . ' tooldescription="' . AgentSearchTool::DESCRIPTION . '">'
             . '<label class="na-search__label" for="na-blog-search">Search articles</label>'
             . '<input class="na-search__input" id="na-blog-search" name="q" type="search"'
-            . ' placeholder="Search articles" value="' . self::e($query) . '" autocomplete="off">'
+            . ' placeholder="Search articles" value="' . self::e($query) . '" autocomplete="off"'
+            . ' toolparamdescription="' . AgentSearchTool::QUERY_DESCRIPTION . '">'
             . '<button class="na-btn" type="submit">Search</button>'
             . '</form>';
     }

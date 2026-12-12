@@ -43,7 +43,7 @@ declare(strict_types = 1);
  * in that process.
  */
 
-use Discovery\DiscoveryCache;
+use Modules\Core\Application\Services\DiscoveryCache;
 use Modules\Core\Application\Services\DisposalRegistry;
 use Modules\Core\Domain\Contracts\PageCacheReader;
 use Modules\Core\Domain\Contracts\SecurityEventSink;
@@ -61,7 +61,7 @@ use Modules\Security\Application\Services\RateLimiter as SecurityRateLimiter;
 
 // EARLY ERROR LOGGING — capture crashes before bootstrap runs. Writes to
 // storage/logs/ (created below if missing).
-error_reporting(E_ALL & ~E_DEPRECATED & ~E_STRICT);
+error_reporting(E_ALL & ~E_DEPRECATED);
 $_earlyLogDir = dirname(__DIR__) . '/storage/logs';
 if (!is_dir($_earlyLogDir)) {
     @mkdir($_earlyLogDir, 0o755, true);
@@ -113,7 +113,7 @@ function http_kernel(): Kernel
     // declared in `src/composition.php`, not here, and this CALLS it rather
     // than repeating it. It used to live inline in the web entry point, which
     // meant it existed in exactly one process — the one serving HTTP — while
-    // every CLI boot (`bin/cms`, a worker) drained an empty handler map and
+    // every CLI boot (`bin/nativa`, a worker) drained an empty handler map and
     // parked each message as `No handler registered for event type` with the
     // HTTP responses still looking perfectly healthy (Boot 16). The pairing is
     // the same line of code either way; what changed is that it now has ONE
@@ -179,6 +179,10 @@ function http_kernel(): Kernel
     $pageCacheMiddleware = null;
 
     if (Env::bool('PAGE_CACHE', false)) {
+        // The 300 default mirrors PageCacheService::DEFAULT_TTL; the module is
+        // the one owner of the 60..86400 clamp, so this wiring only reads the
+        // deployment's choice and passes it through.
+        $pageCacheTtl = Env::int('PAGE_CACHE_TTL', 300);
         $pageCacheServiceClass = $keepString('Modules\\PageCache\\Application\\Services\\PageCacheService');
         /** @var class-string $pageCacheMiddlewareClass */
         $pageCacheMiddlewareClass = $keepString('Modules\\PageCache\\Interfaces\\HTTP\\Middleware\\PageCacheMiddleware');
@@ -190,7 +194,7 @@ function http_kernel(): Kernel
                 // The module owns DEFAULT_DIR; this kernel-side wiring keeps the
                 // same base-relative path and PageCacheDirectoryTest pins it.
                 $pageCacheDir = APP_BASE_PATH . '/storage/cache/pages';
-                $service = (new \ReflectionClass($pageCacheServiceClass))->newInstance($pageCacheDir);
+                $service = (new \ReflectionClass($pageCacheServiceClass))->newInstance($pageCacheDir, $pageCacheTtl);
                 $pageCache = $service instanceof PageCacheReader ? $service : null;
                 $middleware = (new \ReflectionClass($pageCacheMiddlewareClass))->newInstance($service);
                 $pageCacheMiddleware = $middleware instanceof MiddlewareInterface ? $middleware : null;
@@ -227,7 +231,10 @@ function http_kernel(): Kernel
     // the service's own policy, so this file states no rule of its own here.
     if (null !== $pageCacheMiddleware) {
         $kernel->addMiddleware($pageCacheMiddleware);
-        error_log('[cache] wired PageCache (anonymous HTML, 5 min TTL, admin and signed-in bypass)');
+        error_log(sprintf(
+            '[cache] wired PageCache (anonymous HTML, %d s TTL, admin and signed-in bypass)',
+            $pageCacheTtl,
+        ));
     }
 
     // The admin gate belongs to the Auth module. Neither its provider registry

@@ -22,11 +22,12 @@ use Modules\Core\Interfaces\HTTP\Middleware\SecurityHeadersMiddleware;
  * client trips the rate limit, which is why the cache predates being read on
  * the ordinary path.
  *
- * The TTL is the staleness contract (`DEFAULT_TTL`, 300 seconds) and an edit
+ * The TTL is the staleness contract. It defaults to 300 seconds and a
+ * deployment can choose a bounded lifetime through `PAGE_CACHE_TTL`; an edit
  * in the admin does not wait for it: every content write invalidates the
  * entries that depend on it through `CacheInvalidator`. What a visitor can
- * therefore see is a page up to five minutes old when nobody touched it, and
- * never an old page after somebody did.
+ * therefore see is a page up to the configured lifetime old when nobody
+ * touched it, and never an old page after somebody did.
  *
  * An entry records the request path it was rendered for, which is what makes
  * `invalidatePaths()` possible: a write drops the pages under the paths it
@@ -89,11 +90,15 @@ final readonly class PageCacheService implements PageCacheReader
      *
      * @var list<string>
      */
-    private const array BYPASS_QUERY_PARAMS = ['form-sent', 'form-invalid', 'question-sent'];
+    private const array BYPASS_QUERY_PARAMS = ['form-sent', 'form-invalid', 'question-sent', 'reservation-sent'];
+
+    private int $ttl;
 
     public function __construct(
         private string $cacheDir,
+        int $ttl = self::DEFAULT_TTL,
     ) {
+        $this->ttl = self::clampTtl($ttl);
         $this->ensureDir();
     }
 
@@ -145,8 +150,10 @@ final readonly class PageCacheService implements PageCacheReader
     /**
      * Write a response to the cache.
      */
-    public function set(string $key, Response $response, int $ttl = self::DEFAULT_TTL, ?string $path = null): void
+    public function set(string $key, Response $response, ?int $ttl = null, ?string $path = null): void
     {
+        $ttl = self::clampTtl($ttl ?? $this->ttl);
+
         // Normalize BEFORE the size check and the store: a body that already
         // went through SecurityHeadersMiddleware carries a real nonce, and
         // caching it verbatim would serve every later visitor a credential
@@ -498,6 +505,17 @@ final readonly class PageCacheService implements PageCacheReader
             . '|' . $locale;
 
         return hash('sha256', $data);
+    }
+
+    /**
+     * Keep a deployment lifetime between one minute and one day. The bounds
+     * live here rather than in `src/http.php` so every construction path gets
+     * the same contract; `PAGE_CACHE_TTL` is read by the kernel wiring and
+     * passed in already.
+     */
+    private static function clampTtl(int $ttl): int
+    {
+        return max(60, min(86_400, $ttl));
     }
 
     private function ensureDir(): void

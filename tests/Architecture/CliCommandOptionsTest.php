@@ -7,14 +7,14 @@ namespace Tests\Architecture;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
-require_once dirname(__DIR__, 2) . '/bin/cms';
+require_once dirname(__DIR__, 2) . '/bin/nativa';
 
 /**
- * `commandOptions()` in `bin/cms` is the one owner of what a kernel command
+ * `commandOptions()` in `bin/nativa` is the one owner of what a kernel command
  * accepts.
  *
  * The defect these tests pin: a command that ignored an option kept running as
- * if the option were absent. `php bin/cms queue:work --lmit=3` worked the
+ * if the option were absent. `php bin/nativa queue:work --lmit=3` worked the
  * default batch of ten and exited 0, so a typo read as success. The dispatch,
  * the table and the help text now have to agree, and an undeclared option is
  * refused before the command does anything.
@@ -23,7 +23,7 @@ final class CliCommandOptionsTest extends TestCase
 {
     private function scriptPath(): string
     {
-        return dirname(__DIR__, 2) . '/bin/cms';
+        return dirname(__DIR__, 2) . '/bin/nativa';
     }
 
     /**

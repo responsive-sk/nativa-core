@@ -14,7 +14,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\SqliteDatabase;
 
 /**
- * GenerateImagesCommandTest — the operator command `bin/cms generate-images`
+ * GenerateImagesCommandTest — the operator command `bin/nativa generate-images`
  * drives, beside the code it covers (module test contract: drives the
  * INSTALLED copy, skips on a kernel-only tree).
  *

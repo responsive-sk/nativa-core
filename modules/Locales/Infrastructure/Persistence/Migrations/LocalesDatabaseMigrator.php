@@ -52,10 +52,10 @@ final readonly class LocalesDatabaseMigrator implements MigratorInterface
             $output->writeln(sprintf('<info>  ✓ renamed %d translation(s) from the `admin` group to `mark`</info>', $renamed));
         }
 
-        $retitled = $this->renameLegacyPanelCopy();
+        $retitled = $this->retitleSeededCopy();
 
         if ($retitled > 0) {
-            $output->writeln(sprintf('<info>  ✓ retitled %d translation value(s) to `Mark`</info>', $retitled));
+            $output->writeln(sprintf('<info>  ✓ retitled %d seeded translation value(s)</info>', $retitled));
         }
 
         $seeded = $this->seedDefaultTranslations();
@@ -127,14 +127,16 @@ final readonly class LocalesDatabaseMigrator implements MigratorInterface
     }
 
     /**
-     * Retitle the seeded public copy that said `Admin` to `Mark`.
+     * Retitle the seeded public copy in place: `Admin` became `Mark`, and the
+     * home copy lost the em dash the prose rule bans.
      *
      * The keys stay as they are (`nav.admin`, `home.cta_admin`,
-     * `ms.nav_admin`, `mag.nav_admin`, `ms.cta_admin`): the words a reader sees
-     * move, the contract does not. Only a row still holding the exact old
-     * default is rewritten, so an operator's own translation survives.
+     * `ms.nav_admin`, `mag.nav_admin`, `ms.cta_admin`, `home.*`): the words a
+     * reader sees move, the contract does not. Only a row still holding the
+     * exact old default is rewritten, so an operator's own translation
+     * survives.
      */
-    private function renameLegacyPanelCopy(): int
+    private function retitleSeededCopy(): int
     {
         $pairs = [
             ['nav.admin', 'sk_SK', 'Admin', 'Mark'],
@@ -147,6 +149,32 @@ final readonly class LocalesDatabaseMigrator implements MigratorInterface
             ['ms.nav_admin', 'en_US', 'Admin', 'Mark'],
             ['ms.cta_admin', 'sk_SK', 'Admin panel', 'Mark panel'],
             ['ms.cta_admin', 'en_US', 'Admin Panel', 'Mark panel'],
+            // The seed used to ship `Blog` in both languages, which is the
+            // menu row's own fallback rather than the words each language
+            // uses for the list of articles. Only the old default is moved.
+            ['nav.blog', 'sk_SK', 'Blog', 'Články'],
+            ['nav.blog', 'en_US', 'Blog', 'Articles'],
+            // The seeded thank-you sentence carried an em dash, which the
+            // house prose rule bans in reader-facing copy: a comma says the
+            // same thing without it.
+            ['forms.thanks', 'sk_SK', 'Ďakujeme — vaša odpoveď bola uložená.', 'Ďakujeme, vaša odpoveď bola uložená.'],
+            ['forms.thanks', 'en_US', 'Thank you — your response has been saved.', 'Thank you, your response has been saved.'],
+            // The seeded home copy carried an em dash, which the house prose
+            // rule bans in reader-facing copy: a sentence break or a comma
+            // says the same thing without it. The pairs are the strings the
+            // seed wrote before 2026-12-01 and the ones it writes now.
+            ['home.hero_subtitle', 'sk_SK', 'Malý a čitateľný základ: modulárny monolit, per-module SQLite, routovanie na atribútoch a prísna bezpečnosť — postavené od nuly.', 'Malý a čitateľný základ: modulárny monolit, per-module SQLite, routovanie na atribútoch a prísna bezpečnosť, postavené od nuly.'],
+            ['home.hero_subtitle', 'en_US', 'A tiny, auditable foundation: modular monolith, per-module SQLite, attribute-based routing and strict security — built from scratch.', 'A tiny, auditable foundation: modular monolith, per-module SQLite, attribute-based routing and strict security, built from scratch.'],
+            ['home.layer1_card1_text', 'sk_SK', 'Žiadny Composer runtime, žiadny framework. Hand-rolled PSR-4 autoloader nabootuje aplikáciu aj bez vendor/ — celý produkčný runtime tvorí 5 PHP extensions.', 'Žiadny Composer runtime, žiadny framework. Hand-rolled PSR-4 autoloader nabootuje aplikáciu aj bez vendor/. Celý produkčný runtime tvorí 5 PHP extensions.'],
+            ['home.layer1_card1_text', 'en_US', 'No Composer runtime, no framework. A hand-rolled PSR-4 autoloader boots the app even without vendor/ — the whole production runtime is 5 PHP extensions.', 'No Composer runtime, no framework. A hand-rolled PSR-4 autoloader boots the app even without vendor/. The whole production runtime is 5 PHP extensions.'],
+            ['home.layer1_card2_text', 'sk_SK', 'C-pattern: žiadny magic, žiadne service locatory, žiadne generované mapy. Každý riadok vieš prečítať a overiť — žiadna čierna skrinka.', 'C-pattern: žiadny magic, žiadne service locatory, žiadne generované mapy. Každý riadok vieš prečítať a overiť. Žiadna čierna skrinka.'],
+            ['home.layer1_card2_text', 'en_US', 'C-pattern: no magic methods, no service locators, no generated maps. Every line is readable and auditable — no black box.', 'C-pattern: no magic methods, no service locators, no generated maps. Every line is readable and auditable. No black box.'],
+            ['home.layer1_card3_text', 'sk_SK', 'Jeden databázový súbor na modul — users.db, config.db, locales.db. Žiadna infraštruktúra, žiadny ORM, žiadna migračná sieť.', 'Jeden databázový súbor na modul: users.db, config.db, locales.db. Žiadna infraštruktúra, žiadny ORM, žiadna migračná sieť.'],
+            ['home.layer1_card3_text', 'en_US', 'One database file per module — users.db, config.db, locales.db. No infrastructure, no ORM, no migration maze.', 'One database file per module: users.db, config.db, locales.db. No infrastructure, no ORM, no migration maze.'],
+            ['home.layer2_card2_text', 'sk_SK', 'SQLite je celé v C — najrýchlejšia cesta k dátam bez ORM vrstvy. Built-in funkcie PHP sú prekompilované C knižnice.', 'SQLite je celé v C. Najrýchlejšia cesta k dátam bez ORM vrstvy. Built-in funkcie PHP sú prekompilované C knižnice.'],
+            ['home.layer2_card2_text', 'en_US', 'SQLite is pure C — the fastest path to data with no ORM layer. PHP built-ins are precompiled C libraries.', 'SQLite is pure C. The fastest path to data with no ORM layer. PHP built-ins are precompiled C libraries.'],
+            ['home.ratio_label', 'sk_SK', 'Pomer ~126:1 — celý produkčný runtime je menší ako jedna fotka z mobilu.', 'Pomer ~126:1, celý produkčný runtime je menší ako jedna fotka z mobilu.'],
+            ['home.ratio_label', 'en_US', '~126:1 — the entire production runtime is smaller than one phone photo.', '~126:1, the entire production runtime is smaller than one phone photo.'],
         ];
 
         $stmt = Statement::prepare($this->connection,

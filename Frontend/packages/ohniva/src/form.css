@@ -1,0 +1,234 @@
+/*
+ * form.css: the embedded form block under the oh- prefix.
+ *
+ * The markup comes from FormBlockRenderer in the Forms module, which builds
+ * every class from the active theme's prefix. The palette and the panel texture
+ * are the ones the rest of ohniva.css uses, so a form embedded in a page reads
+ * as another panel instead of a bare browser form.
+ *
+ * The date field is a native input type=date without a bundle, so the browser
+ * owns the picker and this sheet makes the control legible on the dark panel.
+ * With a bundle, the shared date picker replaces it; the `--ndp-*` variables
+ * below paint that calendar in the same palette without a second copy of its
+ * rules. Chrome 70 baseline: no @layer, no gap without a fallback.
+ */
+
+.oh-form {
+    /* The Cascade baseline floats every `section` and gives it width:100%.
+       With this panel's own 22px padding that makes the border box 46px wider
+       than `.oh-article__body`, so the form hangs past the body's right edge.
+       Reset both on the one section that is a panel inside another panel. */
+    float: none;
+    width: auto;
+    margin: 0 0 20px 0;
+    padding: 18px 22px;
+    border: 1px solid #1b1b1b;
+    background: #2f3336 url("/themes/ohniva/panel-blue.jpg") repeat;
+    box-shadow: 0 0 3px rgba(0, 0, 0, .9);
+
+    /* The shared picker reads these; the form's own palette is the counterpart. */
+    --ndp-bg: #24282b;
+    --ndp-pattern: url("/themes/ohniva/pattern.gif");
+    --ndp-ink: #c9d2d6;
+    --ndp-muted: #9fb6c2;
+    --ndp-border: #5a6a73;
+    --ndp-title: #e7cc7e;
+    --ndp-link: #74c2e1;
+    --ndp-accent: #42acdf;
+    --ndp-accent-ink: #fff;
+    --ndp-hover-bg: #3d5f78;
+    --ndp-hover-ink: #fff;
+    --ndp-shadow: 0 8px 22px rgba(0, 0, 0, .65);
+    --ndp-radius: 3px;
+    --ndp-font: "latolight", "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+/* Cascade's phone reset (< 768px) sets padding:0, float:left and width:100%
+ * with !important on every `section`. The form is a component panel, not a
+ * layout section, so it keeps its own box on a phone as well; the !important
+ * flags are the only way to beat that baseline's own `!important` flags. */
+@media (max-width: 767px) {
+    .oh-form {
+        float: none !important;
+        width: auto !important;
+        padding: 18px 22px !important;
+    }
+}
+
+.oh-form__title {
+    margin: 0 0 6px 0;
+    color: #e7cc7e;
+    font-size: 24px;
+    font-weight: normal;
+    letter-spacing: 1px;
+}
+
+.oh-form__intro {
+    margin: 0 0 18px 0;
+    color: #9fb6c2;
+    font-size: 14px;
+}
+
+.oh-form__form {
+    margin: 0;
+}
+
+.oh-form__field {
+    margin: 0 0 14px 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+
+fieldset.oh-form__field > .oh-form__label {
+    display: block;
+    margin: 0 0 6px 0;
+    padding: 0;
+}
+
+.oh-form__label {
+    display: block;
+    margin: 0 0 5px 0;
+    color: #e7cc7e;
+}
+
+.oh-form__req {
+    color: #d9ecee;
+}
+
+.oh-form__input {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 10px;
+    border: 1px solid #5a6a73;
+    border-radius: 3px;
+    background: #171b1e;
+    color: #f4f1e8;
+    font-family: "latolight", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 15px;
+}
+
+select.oh-form__input {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 42px;
+    padding: 8px 32px 8px 10px;
+    background-color: #171b1e;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23f4f1e8' stroke-width='2'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    color: #f4f1e8;
+    cursor: pointer;
+}
+
+select.oh-form__input option {
+    background-color: #171b1e;
+    color: #f4f1e8;
+}
+
+input.oh-form__input[type="date"] {
+    color-scheme: dark;
+    height: 42px;
+    padding-right: 40px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org/2000/svg' width='18' height='18'%3E%3Crect x='1' y='3' width='16' height='14' rx='2' fill='none' stroke='%23f4f1e8' stroke-width='1.5'/%3E%3Cpath d='M1 7h16M5 1v4M13 1v4' fill='none' stroke='%23f4f1e8' stroke-width='1.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+}
+
+input.oh-form__input[type="date"]::-webkit-datetime-edit {
+    color: #f4f1e8;
+}
+
+input.oh-form__input[type="date"]::-webkit-calendar-picker-indicator {
+    width: 34px;
+    cursor: pointer;
+    opacity: 0;
+}
+
+textarea.oh-form__input {
+    height: 140px;
+    resize: vertical;
+}
+
+.oh-form__input:focus {
+    border-color: #74c2e1;
+    outline: none;
+    box-shadow: 0 0 4px rgba(116, 194, 225, .45);
+}
+
+.oh-form__input[aria-invalid="true"] {
+    border-color: #c96b5c;
+}
+
+.oh-form__option {
+    display: block;
+    margin: 0 0 12px 0;
+    color: #c9d2d6;
+}
+
+.oh-form__option input {
+    margin: 0 6px 0 0;
+    vertical-align: middle;
+}
+
+.oh-form__hp {
+    position: absolute;
+    left: -9999px;
+}
+
+.oh-form__submit {
+    margin-top: 4px;
+}
+
+.oh-form__errors {
+    margin: 0 0 16px 0;
+    padding: 12px 16px;
+    border: 1px solid #9c3f35;
+    border-radius: 3px;
+    background: #3a1f1c;
+    color: #f3c8c1;
+}
+
+.oh-form__error {
+    margin: 0 0 6px 0;
+}
+
+.oh-form__error:last-child {
+    margin: 0;
+}
+
+.oh-form__thanks {
+    margin: 0 0 18px 0;
+    padding: 10px 14px;
+    border-left: 3px solid #74c2e1;
+    background: #24282b;
+    color: #d9ecee;
+}
+
+.oh-form__result {
+    margin: 0 0 10px 0;
+}
+
+.oh-form__result:last-child {
+    margin: 0;
+}
+
+.oh-form__bar {
+    margin: 6px 0 0 0;
+    color: #9fb6c2;
+    font-size: 13px;
+}
+
+.oh-form__bar-track {
+    display: block;
+    height: 8px;
+    border: 1px solid #394247;
+    background: #171b1e;
+}
+
+.oh-form__bar-fill {
+    display: block;
+    height: 100%;
+    background: #42acdf;
+}

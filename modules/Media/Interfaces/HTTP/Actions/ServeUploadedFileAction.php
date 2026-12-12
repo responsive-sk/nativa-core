@@ -66,6 +66,20 @@ final class ServeUploadedFileAction
             return $this->notFound();
         }
 
+        $size = filesize($real);
+
+        if (false === $size) {
+            return $this->notFound();
+        }
+
+        $ranged = $this->ranged($request, $real, $size);
+
+        if (null !== $ranged) {
+            $this->countHit($relative);
+
+            return $ranged;
+        }
+
         $body = file_get_contents($real);
         if (!is_string($body)) {
             return $this->notFound();
@@ -74,8 +88,81 @@ final class ServeUploadedFileAction
         $response = new Response($body);
         $response->setHeader('Content-Type', $this->mimeOf($real));
         $response->setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        $response->setHeader('Accept-Ranges', 'bytes');
 
         $this->countHit($relative);
+
+        return $response;
+    }
+
+    /**
+     * One range, or null when the whole file is the answer.
+     *
+     * A malformed header is ignored and the whole file is served with 200,
+     * which is what RFC 9110 asks for. A start at or past the size answers
+     * 416 with the size, so a player learns what it can ask for. The slice is
+     * read by offset and length, so a 1 KB probe of a 10 MB file does not
+     * read 10 MB.
+     */
+    private function ranged(Request $request, string $real, int $size): ?Response
+    {
+        $header = $request->header('range');
+
+        if (!is_string($header) || 1 !== preg_match('/^bytes=(\d*)-(\d*)$/', trim($header), $match)) {
+            return null;
+        }
+
+        $startRaw = $match[1];
+        $endRaw = $match[2];
+
+        if ('' === $startRaw && '' === $endRaw) {
+            return null;
+        }
+
+        if ('' === $startRaw) {
+            $length = (int) $endRaw;
+
+            if ($length <= 0) {
+                return null;
+            }
+
+            $start = max(0, $size - $length);
+            $end = $size - 1;
+        } else {
+            $start = (int) $startRaw;
+
+            if ($start >= $size) {
+                return $this->unsatisfiable($size);
+            }
+
+            $end = '' === $endRaw ? $size - 1 : min((int) $endRaw, $size - 1);
+        }
+
+        if ($end < $start) {
+            return null;
+        }
+
+        $body = file_get_contents($real, false, null, $start, $end - $start + 1);
+
+        if (!is_string($body)) {
+            return $this->notFound();
+        }
+
+        $response = new Response($body, 206);
+        $response->setHeader('Content-Type', $this->mimeOf($real));
+        $response->setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        $response->setHeader('Accept-Ranges', 'bytes');
+        $response->setHeader('Content-Range', 'bytes ' . $start . '-' . $end . '/' . $size);
+        $response->setHeader('Content-Length', (string) strlen($body));
+
+        return $response;
+    }
+
+    private function unsatisfiable(int $size): Response
+    {
+        $response = new Response('', 416);
+        $response->setHeader('Accept-Ranges', 'bytes');
+        $response->setHeader('Content-Range', 'bytes */' . $size);
 
         return $response;
     }

@@ -7,7 +7,7 @@ namespace Modules\Cardboard\Tests;
 use Modules\Cardboard\Application\Services\BulkActions;
 use Modules\Cardboard\Interfaces\HTTP\CardboardLayout;
 use Modules\Core\Domain\MarkRoutePolicy;
-use View\ViewRenderer;
+use Modules\Core\Application\Services\View\ViewRenderer;
 use Modules\Core\Interfaces\HTTP\Router;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -211,6 +211,34 @@ final class CardboardLayoutRouteUrlTest extends TestCase
         self::assertStringContainsString('action="/routes/articles/publish?locale=sk"', $html);
         self::assertStringContainsString('hx-post="/routes/articles/publish?locale=sk"', $html);
         self::assertStringNotContainsString(MarkRoutePolicy::prefix(), $html);
+    }
+
+    #[Test]
+    public function thePanelLayoutDeclaresItselfNoindex(): void
+    {
+        $html = ViewRenderer::render(
+            'Modules/Cardboard/Interfaces/HTTP/templates/layout.phtml',
+            [
+                'htmlLang'       => 'sk',
+                'titleEscaped'   => 'Dashboard',
+                'markCssLinks'   => '',
+                'htmxScript'     => '',
+                'htmxConfig'     => '',
+                'recentJson'     => '[]',
+                'url'            => $this->url(),
+                'navHtml'        => '',
+                'currentUserName' => 'Admin',
+                'csrf'           => '',
+                'actionsBar'     => '',
+                'content'        => '',
+            ],
+        );
+
+        self::assertStringContainsString(
+            '<meta name="robots" content="noindex, nofollow">',
+            $html,
+            'The panel must tell a crawler not to index it even when no header is added.',
+        );
     }
 
     #[Test]

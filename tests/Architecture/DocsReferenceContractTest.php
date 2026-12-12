@@ -214,6 +214,116 @@ final class DocsReferenceContractTest extends TestCase
     }
 
     /**
+     * A link into the article corpus has to name a published article.
+     *
+     * This gate read backticked types and code paths, so a `/blog/<slug>`
+     * link was unchecked and a renamed or unpublished article left a dead
+     * link with every gate green. The guides link the three articles that own
+     * the Cordis and DeepSeek Harness facts, so the link is the claim.
+     */
+    #[Test]
+    public function everyBlogLinkNamesAPublishedArticle(): void
+    {
+        $documents = self::guardedDocuments();
+
+        $missing = [];
+
+        foreach ($documents as $path) {
+            foreach (self::blogSlugs((string) file_get_contents($path)) as $slug) {
+                if (self::isPublishedArticle($slug)) {
+                    continue;
+                }
+
+                $missing[$slug][$path] = true;
+            }
+        }
+
+        $excused = self::excusedArticles();
+        $unexpected = array_keys(array_diff_key($missing, $excused));
+        $stale = array_keys(array_diff_key($excused, $missing));
+
+        self::assertSame([], $unexpected, sprintf(
+            "These documents link to an article the corpus does not publish:\n%s\n"
+            . 'A /blog/<slug> link is a page a reader opens, so the article has to exist'
+            . ' under storage/blog/ with published: true — link the article that does, or'
+            . ' record why the link has no article.',
+            self::describe($unexpected, $missing),
+        ));
+
+        self::assertSame([], $stale, sprintf(
+            "These article excuses no longer excuse anything:\n%s\n"
+            . 'The document stopped linking the article, so the entry is a claim about nothing.',
+            self::describe($stale, $missing),
+        ));
+    }
+
+    /**
+     * Article slugs a live document may link while the corpus has none.
+     *
+     * @return array<string, string>
+     */
+    private static function excusedArticles(): array
+    {
+        return [
+            'tags' => 'docs/modules.md lists `/blog/tags`, which is a Blog surface and not an article in storage/blog',
+            'categories' => 'the same row lists `/blog/categories`, another Blog surface rather than an article',
+            'boolean-nestaci-a-predsa-staci' => 'the file is in storage/blog and carries published: false, because the archive was unpublished on purpose (openspec/changes/unpublish-blog-articles) and returns one article at a time. docs/boolean-vocabulary.md names it as the long version of the page it shortens, so the link is the claim and the article is the batch',
+            'cordis-hlboky-ponor' => 'the Cordis lifecycle article, unpublished in the same round. docs/kernel-edges.md and docs/press.md say the facts belong to it instead of restating them, so the URL is written down; it is a 200 again when that article is published back',
+            'deepseek-harness-a-cordis' => 'the shared-shape article, unpublished in the same round and linked from docs/kernel-edges.md and docs/press.md for the same reason as its pair',
+            'capability-seams' => 'the port-roles article, unpublished in the same round and linked from docs/kernel-edges.md and docs/press.md for the same reason as its pair',
+        ];
+    }
+
+    /**
+     * Every `/blog/<slug>` a document spells as a whole path or a link target.
+     *
+     * Narrowed to a whole backticked path or a markdown link on purpose: a
+     * `/blog/<slug>` sitting inside a larger path is a shape, not a link, and
+     * `lekalo/modules/blog/commands.yaml` would otherwise read as an article.
+     *
+     * @return list<string>
+     */
+    private static function blogSlugs(string $markdown): array
+    {
+        $slugs = [];
+
+        if (preg_match_all('~`/blog/([a-z0-9][a-z0-9-]*)(?:#[a-z0-9-]+)?`~', $markdown, $matches)) {
+            foreach ($matches[1] as $slug) {
+                $slugs[$slug] = true;
+            }
+        }
+
+        if (preg_match_all('~\]\(\s*/blog/([a-z0-9][a-z0-9-]*)(?:#[a-z0-9-]+)?\s*\)~', $markdown, $matches)) {
+            foreach ($matches[1] as $slug) {
+                $slugs[$slug] = true;
+            }
+        }
+
+        return array_keys($slugs);
+    }
+
+    /**
+     * An article is published when `storage/blog/<slug>.md`, or its English
+     * mirror under `storage/blog/en/`, carries `published: true`.
+     */
+    private static function isPublishedArticle(string $slug): bool
+    {
+        foreach (['storage/blog/' . $slug . '.md', 'storage/blog/en/' . $slug . '.md'] as $file) {
+            $path = APP_BASE_PATH . '/' . $file;
+
+            if (!is_file($path)) {
+                continue;
+            }
+
+            if (1 === preg_match('/^published:\s*true\s*$/m', (string) file_get_contents($path))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * @param list<string>                       $names
      * @param array<string, array<string, true>> $where
      */

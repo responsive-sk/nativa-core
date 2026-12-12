@@ -18,7 +18,8 @@ namespace Modules\Database\Infrastructure\Persistence;
  * its own `INSERT OR IGNORE` prefix and PostgreSQL gets the clause.
  *
  * The DDL vocabulary (`timestampType`, `booleanDefault`, `autoIncrementColumn`,
- * `immutableTable`, `columnNames`) is what the module migrators ask for, because
+ * `foreignKeyType`, `immutableTable`, `columnNames`) is what the module
+ * migrators ask for, because
  * a schema is where the two engines differ most: PostgreSQL has no `DATETIME`,
  * refuses an integer default on a boolean, and enforces append-only with a
  * trigger function rather than a trigger body.
@@ -129,6 +130,21 @@ final readonly class SqlDialect
             Driver::Pgsql => $name . ' BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY',
             Driver::MariaDb => $name . ' BIGINT AUTO_INCREMENT PRIMARY KEY',
         };
+    }
+
+    /**
+     * The type of a column that references an `autoIncrementColumn()` id.
+     *
+     * MariaDB refuses the constraint when the two sides differ (measured as
+     * `errno: 150 "Foreign key constraint is incorrectly formed"` for an
+     * `INTEGER` naming a `BIGINT` parent), so the child has to carry the
+     * parent's width. PostgreSQL accepts the narrow column but leaves it
+     * smaller than the id it points at. SQLite stores every integer the same
+     * way, so `INTEGER` stays as the files already spell it.
+     */
+    public function foreignKeyType(): string
+    {
+        return $this->isSqlite() ? 'INTEGER' : 'BIGINT';
     }
 
     public function currentTimestamp(): string

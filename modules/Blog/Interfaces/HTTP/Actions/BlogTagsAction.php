@@ -7,25 +7,28 @@ namespace Modules\Blog\Interfaces\HTTP\Actions;
 use Modules\Blog\Application\BlogServices;
 use Modules\Blog\Application\Services\BlogArticleHelper;
 use Modules\Blog\Application\Services\BlogArticlesService;
+use Modules\Blog\Application\Services\TaxonomyUrl;
 use Modules\Blog\Domain\Entities\Article;
-use Modules\Markdown\Application\Services\MarkdownRenderer;
 use Modules\Core\Infrastructure\Http\Request;
 use Modules\Core\Infrastructure\Http\Response;
 use Modules\Core\Interfaces\HTTP\Attributes\Route;
-use Themes\FrontendLayout;
-use Themes\PageSurface;
-use Shell\PageContext;
-use Themes\ThemeKernel;
-use Themes\ThemeResolver;
+use Modules\Core\Interfaces\HTTP\ErrorPageRenderer;
+use Modules\Core\Interfaces\HTTP\FrontendLayout;
+use Modules\Core\Domain\PageSurface;
+use Modules\Core\Interfaces\HTTP\PageContext;
+use Modules\Core\Interfaces\HTTP\ThemeKernel;
+use Modules\Core\Interfaces\HTTP\ThemeResolver;
 use Modules\Locales\Interfaces\HTTP\LocalesServices;
 
 /**
  * Blog tags — tag cloud index (/blog/tags) and tag-filtered article list
  * (/blog/tags/{tag}).
  *
- * Tag URLs use the MarkdownRenderer slug convention (diacritics folded), so
+ * Tag URLs use the kernel slug convention (diacritics folded), so
  * Slovak tags like "PHP typy" become /blog/tags/php-typy. Both pages are
  * search-like surfaces: noindex + no canonical (same treatment as /blog?q=).
+ * Links and this filter both go through `TaxonomyUrl`, which is the one place
+ * that decides how a tag becomes a URL segment.
  * Theme-aware: moonshine renders the cloud/grid + sidebar, starter a simple
  * chip cloud + card grid.
  */
@@ -70,7 +73,7 @@ final class BlogTagsAction
         $articles = $this->filtered($tag, $locale);
 
         if ([] === $articles) {
-            return $this->notFound($request->getPathInfo(), $theme);
+            return $this->notFound($request->getPathInfo());
         }
 
         [$page, $totalPages, $pageArticles] = BlogArticleHelper::paginate(
@@ -113,12 +116,11 @@ final class BlogTagsAction
      */
     private function filtered(string $tag, string $locale): array
     {
-        $slug = strtolower($tag);
         $articles = [];
 
         foreach ($this->articles($locale) as $article) {
             foreach ($article->tags as $articleTag) {
-                if ($slug === MarkdownRenderer::slugify($articleTag)) {
+                if (TaxonomyUrl::matches($tag, $articleTag)) {
                     $articles[] = $article;
 
                     break;
@@ -158,16 +160,17 @@ final class BlogTagsAction
         return [$tags, $counts];
     }
 
-    private function notFound(string $currentPath, string $theme): Response
+    /**
+     * Theme-aware, like every other 404 in the app: the renderer resolves the
+     * theme from the path and asks it for its own error block.
+     */
+    private function notFound(string $currentPath): Response
     {
-        $content = '<section class="st-hero">'
-            . '<h1 class="st-hero__title">Tag not found</h1>'
-            . '<p class="st-hero__subtitle">No articles carry this tag.</p>'
-            . '</section>';
-
-        return Response::html(
-            FrontendLayout::render('Not Found — ' . BlogServices::brandSuffix(), $content, currentPath: $currentPath, noindex: true),
+        return ErrorPageRenderer::response(
             404,
+            'Not Found',
+            'No articles carry this tag.',
+            $currentPath,
         );
     }
 

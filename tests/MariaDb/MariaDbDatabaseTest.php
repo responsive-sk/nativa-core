@@ -204,7 +204,7 @@ final class MariaDbDatabaseTest extends TestCase
 
                 self::assertNotFalse(
                     $probe->fetchColumn(),
-                    "{$database}.{$table} is missing; the MariaDB job must run php bin/cms migrate first.",
+                    "{$database}.{$table} is missing; the MariaDB job must run php bin/nativa migrate first.",
                 );
             }
         }

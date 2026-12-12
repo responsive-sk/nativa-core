@@ -1,0 +1,509 @@
+/* The landing's opening band, owned by the deck. Scoped to .pr-hero (and the
+   one window rule at its foot), so a theme swap cannot restyle it and it
+   cannot restyle the theme. */
+
+.pr-hero {
+    position: relative;
+    display: grid;
+    align-content: end;
+    /* The band is the front door, so it leaves the theme's reading column and
+       runs the width of the window, from under the shell to the bottom of the
+       screen. Both numbers are theme facts, not this module's: the header
+       height and the inset the page pays above its first child. The band
+       cancels both, so it starts at the top of the window and the shell's
+       header floats over it; a theme that declares neither keeps the band at
+       the full viewport height where it stands. `vh` first, `svh` after it,
+       so a browser without small viewport units keeps the older rule. */
+    width: 100vw;
+    margin-inline: calc(50% - 50vw);
+    margin-top: calc(-1 * (var(--theme-header-height, 0px) + var(--theme-page-inset, 0px)));
+    min-height: 100vh;
+    min-height: 100svh;
+    padding: clamp(1.75rem, 7vw, 7rem);
+    overflow: hidden;
+    isolation: isolate;
+    background: #08090c;
+    color: #f4f1ea;
+    /* The band reads the theme's faces through the three shared names, so this
+       sheet never spells a theme's own token. The stack after the comma is what
+       a tree with no theme installed keeps. */
+    font-family: var(--theme-font-body, Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+}
+
+.pr-hero__media,
+.pr-hero__fallback {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.pr-hero__fallback {
+    background:
+        radial-gradient(circle at 78% 22%, rgba(249, 57, 4, 0.55), transparent 42%),
+        linear-gradient(135deg, #0a0b0f, #14161d 55%, #08090c);
+}
+
+.pr-hero__scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background:
+        linear-gradient(100deg, rgba(8, 9, 12, 0.94) 0%, rgba(8, 9, 12, 0.6) 48%, rgba(8, 9, 12, 0.16) 100%),
+        linear-gradient(to top, rgba(8, 9, 12, 0.85), transparent 55%);
+}
+
+/* `100vw` counts a classic scrollbar that the window does not have room for,
+   so the band is a scrollbar's width wider than the page. The window hides its
+   own sideways overflow, which is also what stops a trackpad swipe from
+   dragging the whole page 8 px to the left; `clip` still let a programmatic
+   scroll through, measured 2026-12-08. A browser without `:has()` keeps the
+   band and pays a thin horizontal bar. */
+html:has(.pr-hero) {
+    overflow-x: hidden;
+}
+
+/* The foot of the band: a drawn mouse with a falling wheel, and the words
+   under it. It is a link to the landing's first band, so the cue is also the
+   way out for a reader who cannot use a wheel. */
+.pr-hero__cue {
+    position: absolute;
+    bottom: clamp(1.25rem, 3vh, 2.5rem);
+    left: 50%;
+    z-index: 1;
+    display: grid;
+    justify-items: center;
+    gap: 0.55rem;
+    translate: -50% 0;
+    border-radius: 999px;
+    color: rgba(244, 241, 234, 0.7);
+    text-decoration: none;
+    transition: color 0.18s ease;
+}
+
+.pr-hero__cue:hover,
+.pr-hero__cue:focus-visible {
+    color: #f4f1ea;
+}
+
+.pr-hero__cue:focus-visible {
+    outline: 2px solid #f4f1ea;
+    outline-offset: 6px;
+}
+
+.pr-hero__cue-mouse {
+    position: relative;
+    display: block;
+    width: 1.35rem;
+    height: 2.15rem;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+}
+
+.pr-hero__cue-wheel {
+    position: absolute;
+    top: 0.4rem;
+    left: 50%;
+    width: 2px;
+    height: 0.4rem;
+    margin-left: -1px;
+    border-radius: 999px;
+    background: currentColor;
+    animation: pr-hero-wheel 1.9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.pr-hero__cue-label {
+    font-family: var(--theme-font-mono, ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace);
+    font-size: 0.68rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+}
+
+@keyframes pr-hero-wheel {
+    0% {
+        opacity: 0;
+        translate: 0 -0.2rem;
+    }
+
+    30% {
+        opacity: 1;
+    }
+
+    100% {
+        opacity: 0;
+        translate: 0 0.7rem;
+    }
+}
+
+.pr-hero__inner {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    gap: clamp(0.9rem, 2vw, 1.5rem);
+    width: 100%;
+    max-width: 72rem;
+}
+
+/* The band follows the deck's split setting: the claim keeps the left
+   column and the rotated body takes the right one. The stack class leaves
+   the one column flow the band had before the setting existed. */
+.pr-hero--split .pr-hero__inner {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    grid-template-areas:
+        "eyebrow text"
+        "title text"
+        "actions text"
+        "dots text";
+    column-gap: clamp(2rem, 6vw, 7rem);
+    align-items: center;
+}
+
+.pr-hero--split .pr-hero__eyebrow {
+    grid-area: eyebrow;
+}
+
+.pr-hero--split .pr-hero__title {
+    grid-area: title;
+}
+
+.pr-hero--split .pr-hero__text {
+    grid-area: text;
+    align-self: center;
+    max-width: 46ch;
+}
+
+.pr-hero--split .pr-hero__actions {
+    grid-area: actions;
+}
+
+.pr-hero--split .pr-hero__dots {
+    grid-area: dots;
+}
+
+.pr-hero__eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    margin: 0;
+    font-size: 0.75rem;
+    font-weight: 600;
+    font-family: var(--theme-font-mono, ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #a8a29e;
+}
+
+.pr-hero__eyebrow::before {
+    content: "";
+    display: inline-block;
+    width: 2.4rem;
+    height: 1px;
+    background: #f93904;
+}
+
+.pr-hero__title {
+    margin: 0;
+    max-width: 17ch;
+    /* The active theme's title face under the shared name; the serif is the
+       fallback for a theme that declares none. */
+    font-family: var(--theme-font-title, Georgia, "Times New Roman", serif);
+    font-size: clamp(2.8rem, 7vw, 6.8rem);
+    font-weight: 600;
+    line-height: 0.96;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+}
+
+.pr-hero__text {
+    max-width: 50ch;
+    margin: 0;
+    font-size: clamp(1rem, 1.4vw, 1.25rem);
+    line-height: 1.45;
+    color: rgba(244, 241, 234, 0.82);
+}
+
+.pr-hero__text p {
+    margin: 0;
+}
+
+.pr-hero__text p + p {
+    margin-top: 0.4em;
+}
+
+.pr-hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 1.4rem;
+    margin: 0;
+    padding-top: 0.4rem;
+}
+
+.pr-hero__button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.8rem 1.3rem;
+    border: 1px solid #f93904;
+    border-radius: 999px;
+    background: #f93904;
+    color: #0a0a0a;
+    font-size: 0.92rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background 0.18s ease, color 0.18s ease;
+}
+
+.pr-hero__button::after {
+    content: "\2192";
+    font-weight: 400;
+}
+
+.pr-hero__button:hover,
+.pr-hero__button:focus-visible {
+    background: transparent;
+    color: #f4f1ea;
+}
+
+.pr-hero__button:focus-visible {
+    outline: 2px solid #f4f1ea;
+    outline-offset: 4px;
+}
+
+.pr-hero__meta {
+    font-size: 0.78rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #a8a29e;
+}
+
+/* The rotation the hero's script drives. One media element and one title are
+   swapped in place, so the band keeps its height while the slides change. */
+.pr-hero__media,
+.pr-hero__eyebrow,
+.pr-hero__title {
+    transition: opacity 0.18s ease;
+}
+
+.pr-hero.is-switching .pr-hero__media {
+    opacity: 0.45;
+}
+
+.pr-hero.is-switching .pr-hero__eyebrow,
+.pr-hero.is-switching .pr-hero__title {
+    opacity: 0.2;
+}
+
+/* Opt-in mono motion: the slide cross-fades with a 4% shift and the text
+   enters in three steps, the mono idiom. The option is off by default, so
+   the quiet 0.18s fade above is what every deployment keeps unless it asks
+   for this. On exit the state below shortens the transition and drops the
+   stagger, because the script swaps the content after 180ms. */
+.pr-hero--mono-motion .pr-hero__media,
+.pr-hero--mono-motion .pr-hero__eyebrow,
+.pr-hero--mono-motion .pr-hero__title,
+.pr-hero--mono-motion .pr-hero__text {
+    transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pr-hero--mono-motion:not(.is-switching) .pr-hero__eyebrow {
+    transition-delay: 0.05s;
+}
+
+.pr-hero--mono-motion:not(.is-switching) .pr-hero__title {
+    transition-delay: 0.1s;
+}
+
+.pr-hero--mono-motion:not(.is-switching) .pr-hero__text {
+    transition-delay: 0.15s;
+}
+
+.pr-hero--mono-motion.is-switching .pr-hero__media {
+    opacity: 0.35;
+    transform: translateX(-4%);
+}
+
+.pr-hero--mono-motion.is-switching .pr-hero__eyebrow {
+    opacity: 0;
+    transform: translateY(10px);
+}
+
+.pr-hero--mono-motion.is-switching .pr-hero__title {
+    opacity: 0;
+    transform: translateY(24px);
+}
+
+.pr-hero--mono-motion.is-switching .pr-hero__text {
+    opacity: 0;
+    transform: translateY(16px);
+}
+
+.pr-hero--mono-motion.is-switching .pr-hero__media,
+.pr-hero--mono-motion.is-switching .pr-hero__eyebrow,
+.pr-hero--mono-motion.is-switching .pr-hero__title,
+.pr-hero--mono-motion.is-switching .pr-hero__text {
+    transition-duration: 0.18s;
+    transition-delay: 0s;
+    transition-timing-function: ease;
+}
+
+.pr-hero__pause {
+    padding: 0.45rem 0.85rem;
+    border: 1px solid rgba(244, 241, 234, 0.32);
+    border-radius: 999px;
+    background: transparent;
+    color: #a8a29e;
+    font: inherit;
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+}
+
+.pr-hero__pause:hover,
+.pr-hero__pause:focus-visible {
+    border-color: #f4f1ea;
+    color: #f4f1ea;
+}
+
+.pr-hero__pause:focus-visible {
+    outline: 2px solid #f4f1ea;
+    outline-offset: 3px;
+}
+
+/* One bar per slide, the mono idiom: a pill that fills over the time the
+   slide stays, so the indicator is also the timer. The button keeps a 24px
+   hit height around a 0.3rem track, because the mark alone is too thin for
+   a thumb. */
+.pr-hero__dots {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding-top: 0.15rem;
+}
+
+.pr-hero__dot {
+    display: inline-flex;
+    align-items: center;
+    height: 1.5rem;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    cursor: pointer;
+}
+
+.pr-hero__dot-track {
+    display: block;
+    width: 2.75rem;
+    height: 0.3rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(244, 241, 234, 0.24);
+}
+
+.pr-hero__dot-fill {
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: 999px;
+    background: #f93904;
+}
+
+.pr-hero__dot[aria-current="true"] .pr-hero__dot-fill {
+    width: 100%;
+}
+
+.pr-hero__dot.is-running .pr-hero__dot-fill {
+    animation: pr-hero-fill var(--pr-hero-interval, 7s) linear forwards;
+}
+
+.pr-hero__dot.is-paused .pr-hero__dot-fill {
+    animation-play-state: paused;
+}
+
+@keyframes pr-hero-fill {
+    from {
+        width: 0;
+    }
+
+    to {
+        width: 100%;
+    }
+}
+
+.pr-hero__dot:hover .pr-hero__dot-track,
+.pr-hero__dot:focus-visible .pr-hero__dot-track {
+    background: rgba(244, 241, 234, 0.4);
+}
+
+.pr-hero__dot:focus-visible {
+    outline: 2px solid #f4f1ea;
+    outline-offset: 2px;
+}
+
+.pr-hero ::selection {
+    background: #f93904;
+    color: #0a0a0a;
+}
+
+@media (max-width: 900px) {
+    .pr-hero--split .pr-hero__inner {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+            "eyebrow"
+            "title"
+            "text"
+            "actions"
+            "dots";
+    }
+
+    .pr-hero--split .pr-hero__text {
+        max-width: 50ch;
+    }
+}
+
+@media (max-width: 640px) {
+    .pr-hero {
+        /* The foot keeps room for the cue, which sits under the actions. */
+        padding: 3.5rem 1.25rem 6rem;
+        align-content: end;
+    }
+
+    .pr-hero__title {
+        max-width: 13ch;
+    }
+
+    .pr-hero__actions {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pr-hero__button,
+    .pr-hero__media,
+    .pr-hero__eyebrow,
+    .pr-hero__title,
+    .pr-hero__dot-track,
+    .pr-hero__dot-fill {
+        transition: none;
+    }
+
+    .pr-hero__dot.is-running .pr-hero__dot-fill {
+        animation: none;
+    }
+
+    .pr-hero__cue-wheel {
+        animation: none;
+        top: 0.55rem;
+    }
+
+    .pr-hero--mono-motion .pr-hero__media,
+    .pr-hero--mono-motion .pr-hero__eyebrow,
+    .pr-hero--mono-motion .pr-hero__title,
+    .pr-hero--mono-motion .pr-hero__text {
+        transition: none;
+    }
+}

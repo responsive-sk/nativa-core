@@ -17,12 +17,13 @@ use Modules\Core\Infrastructure\Paths\AppPaths;
 use Modules\Core\Interfaces\HTTP\Attributes\Route;
 use Modules\Core\Interfaces\HTTP\ResolvesRouteUrls;
 use Modules\ContentLocale\Interfaces\HTTP\ContentLocaleServices;
-use Themes\FrontendLayout;
-use Themes\PageSurface;
+use Modules\Core\Interfaces\HTTP\ErrorPageRenderer;
+use Modules\Core\Interfaces\HTTP\FrontendLayout;
+use Modules\Core\Domain\PageSurface;
 use Modules\Markdown\Interfaces\HTTP\Markdown\MarkdownBlockContext;
-use Shell\PageContext;
-use Themes\ThemeKernel;
-use Themes\ThemeResolver;
+use Modules\Core\Interfaces\HTTP\PageContext;
+use Modules\Core\Interfaces\HTTP\ThemeKernel;
+use Modules\Core\Interfaces\HTTP\ThemeResolver;
 use Modules\Locales\Domain\Model\Locale;
 use Modules\Locales\Interfaces\HTTP\LocalesServices;
 use Modules\Users\Interfaces\HTTP\AuthServices;
@@ -37,7 +38,7 @@ use Modules\Users\Interfaces\HTTP\AuthServices;
  *
  * This action handles routing, article resolution, data preparation and SEO
  * response shell. Theme-specific rendering is delegated to the resolved
- * `Themes\ThemeModule` through `ThemeKernel::for($theme)`. Shared helpers
+ * `Modules\Core\Domain\Contracts\ThemeModule` through `ThemeKernel::for($theme)`. Shared helpers
  * (tagList, prevNext, related, authorHtml, metaLine, tagChips, coverImage)
  * are in BlogArticleHelper.
  */
@@ -115,6 +116,15 @@ final class BlogArticleAction
                 $this->blockState($request),
             ),
         );
+
+        // A term's FIRST mention becomes its glossary link, when the Glossary
+        // module is installed. Guarded, never imported: a tree without it
+        // renders the article exactly as before, the same contract Pages uses
+        // for its questions block. The module links once per article and
+        // skips code, headings and existing links.
+        if (class_exists('Modules\\Glossary\\Application\\Services\\TermLinker')) {
+            $bodyHtml = (new \Modules\Glossary\Application\Services\TermLinker())->link($bodyHtml, $locale);
+        }
 
         // One ThemeKernel call per surface — page composition lives in the
         // theme module (theme-as-module); the comment prefix comes from the
@@ -610,16 +620,20 @@ final class BlogArticleAction
         return $hreflang;
     }
 
+    /**
+     * The shared, theme-aware 404, like `PageViewAction`'s: the renderer
+     * resolves the active theme from the path and asks it for its own error
+     * block. The local markup this replaces was hardcoded to the kernel
+     * starter's `st-` vocabulary and passed no theme, so an unknown article on
+     * an iskra site answered in another theme's shell.
+     */
     private function notFound(string $currentPath = '/'): Response
     {
-        $content = '<section class="st-hero">'
-            . '<h1 class="st-hero__title">Article not found</h1>'
-            . '<p class="st-hero__subtitle">The article you are looking for does not exist.</p>'
-            . '</section>';
-
-        return Response::html(
-            FrontendLayout::render('Not Found — ' . BlogServices::brandSuffix(), $content, currentPath: $currentPath),
+        return ErrorPageRenderer::response(
             404,
+            'Not Found',
+            'The article you are looking for does not exist.',
+            $currentPath,
         );
     }
     /**

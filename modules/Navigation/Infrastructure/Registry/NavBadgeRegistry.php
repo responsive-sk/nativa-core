@@ -105,6 +105,24 @@ final class NavBadgeRegistry
     }
 
     /**
+     * The badge for a group: the sum of its visible children.
+     *
+     * @param list<int|null> $counts one entry per visible child, null when
+     *                              that child renders no badge
+     */
+    public static function sumBadges(array $counts): ?int
+    {
+        $sum = 0;
+        foreach ($counts as $count) {
+            if (null !== $count) {
+                $sum += $count;
+            }
+        }
+
+        return $sum > 0 ? $sum : null;
+    }
+
+    /**
      * Reset cached instances (test isolation).
      */
     public static function reset(): void

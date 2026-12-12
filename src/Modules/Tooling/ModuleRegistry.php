@@ -277,6 +277,34 @@ final readonly class ModuleRegistry
      */
     public function update(string $name): array
     {
+        $prepared = $this->prepareUpdate($name);
+
+        try {
+            return ModuleInstaller::withLock(fn (): array => $this->updateLocked($name, $prepared));
+        } finally {
+            self::remove($prepared['directory']);
+            self::remove($prepared['archive']);
+        }
+    }
+
+    /**
+     * Download and verify the archive before the lifecycle lock is taken.
+     *
+     * The lock protects the module tree and the registry lock file; a network
+     * read touches neither. Holding it across a download refused a second
+     * writer for as long as the network took, for a transaction that had not
+     * started yet. The tree is re-read and the version re-compared inside
+     * `updateLocked()`, under the lock; the archive's checksum was verified
+     * against the registry entry read here, and re-listing the registry under
+     * the lock would put the network back inside it.
+     *
+     * @return array{entry: array{requires: list<string>, archive: string, sha256: string, version: ?string}, directory: string, archive: string}
+     *
+     * @throws RuntimeException when the module is not lock-managed, already up
+     *                          to date, missing a dependency, or the download fails
+     */
+    private function prepareUpdate(string $name): array
+    {
         if (!ModuleCatalog::isValidName($name)) {
             throw new RuntimeException(sprintf("Invalid module name '%s'.", $name));
         }
@@ -292,6 +320,58 @@ final readonly class ModuleRegistry
             throw new RuntimeException(sprintf("Module '%s' is no longer in the registry.", $name));
         }
 
+        // The cheap refusals run before the download, so an operator does not
+        // wait for a network read that the lock would have refused anyway.
+        if (!$this->catalog->isInstalled($name)) {
+            throw new RuntimeException(sprintf("Module '%s' is not installed.", $name));
+        }
+
+        if (null === $this->catalog->cataloguePath($name)) {
+            throw new RuntimeException(sprintf("Module '%s' is no longer catalogued.", $name));
+        }
+
+        if ($lock['modules'][$name]['sha256'] === $entries[$name]['sha256']) {
+            throw new RuntimeException(sprintf("Module '%s' is already up to date.", $name));
+        }
+
+        foreach ($entries[$name]['requires'] as $dependency) {
+            if (!in_array($dependency, ModuleCatalog::KERNEL_MODULES, true) && !$this->catalog->isInstalled($dependency)) {
+                throw new RuntimeException(sprintf(
+                    "Cannot update '%s': dependency '%s' is not installed. Install it first; the update does not upgrade dependencies implicitly.",
+                    $name,
+                    $dependency,
+                ));
+            }
+        }
+
+        [$directory, $archive] = $this->stage($name, $entries[$name]);
+
+        return ['entry' => $entries[$name], 'directory' => $directory, 'archive' => $archive];
+    }
+
+    /**
+     * Apply a verified archive under the lifecycle lock. Every check that
+     * reads the tree runs again here, because another writer could have
+     * changed it while the archive was downloading.
+     *
+     * @param array{entry: array{requires: list<string>, archive: string, sha256: string, version: ?string}, directory: string, archive: string} $prepared
+     *
+     * @return array{from: ?string, to: ?string, copied: int, flushed: int}
+     *
+     * @throws RuntimeException
+     */
+    private function updateLocked(string $name, array $prepared): array
+    {
+        if (!ModuleCatalog::isValidName($name)) {
+            throw new RuntimeException(sprintf("Invalid module name '%s'.", $name));
+        }
+
+        $lock = $this->readLock();
+
+        if (!isset($lock['modules'][$name])) {
+            throw new RuntimeException(sprintf("Module '%s' was not installed from the registry.", $name));
+        }
+
         if (!$this->catalog->isInstalled($name)) {
             throw new RuntimeException(sprintf("Module '%s' is not installed.", $name));
         }
@@ -303,7 +383,7 @@ final readonly class ModuleRegistry
         }
 
         $locked = $lock['modules'][$name];
-        $entry = $entries[$name];
+        $entry = $prepared['entry'];
 
         if ($locked['sha256'] === $entry['sha256']) {
             throw new RuntimeException(sprintf("Module '%s' is already up to date.", $name));
@@ -319,7 +399,8 @@ final readonly class ModuleRegistry
             }
         }
 
-        [$directory, $archive] = $this->stage($name, $entry);
+        $directory = $prepared['directory'];
+        $archive = $prepared['archive'];
 
         try {
             $backup = $this->backupCatalogue($name, $catalogue);
@@ -334,7 +415,7 @@ final readonly class ModuleRegistry
 
         try {
             $this->replaceCatalogue($name, $catalogue, $directory);
-            $result = $this->installer->addWithDependencies($name);
+            $result = $this->installer->reinstall($name);
             (new ModuleCatalogueIndex($this->catalog))->write();
 
             $lock['modules'][$name] = [
@@ -362,7 +443,7 @@ final readonly class ModuleRegistry
                 $this->restoreCatalogue($name, $catalogue, $backup['path']);
             } catch (\Throwable $restore) {
                 throw new RuntimeException(sprintf(
-                    'Update failed and the previous version could not be restored: %s / %s',
+                    'Update failed and the previous version could not be fully restored: %s / %s',
                     $e->getMessage(),
                     $restore->getMessage(),
                 ), 0, $e);
@@ -389,6 +470,11 @@ final readonly class ModuleRegistry
      * itself. This is not an atomic multi-module update, and dependencies are
      * still never upgraded implicitly.
      *
+     * Every archive is downloaded and verified before the lock is taken, so a
+     * slow update does not refuse the rest of the batch its lock. A download
+     * or verification failure therefore leaves the tree untouched instead of
+     * updating the modules before it; the failure is reported the same way.
+     *
      * @return array{
      *     updated: list<array{name: string, from: ?string, to: ?string, copied: int, flushed: int}>,
      *     failed: ?array{name: string, error: string}
@@ -397,22 +483,79 @@ final readonly class ModuleRegistry
     public function updateAll(): array
     {
         $updates = $this->state()['updates'];
-        $updated = [];
+
+        /** @var array<string, array{entry: array{requires: list<string>, archive: string, sha256: string, version: ?string}, directory: string, archive: string}> $prepared */
+        $prepared = [];
 
         foreach ($this->updateOrder($updates) as $name) {
             try {
-                $result = $this->update($name);
+                $prepared[$name] = $this->prepareUpdate($name);
             } catch (RuntimeException $e) {
-                return [
-                    'updated' => $updated,
-                    'failed'  => ['name' => $name, 'error' => $e->getMessage()],
-                ];
+                self::discardPrepared($prepared);
+
+                return $this->updateBatchResult([], ['name' => $name, 'error' => $e->getMessage()]);
+            }
+        }
+
+        try {
+            return ModuleInstaller::withLock(fn (): array => $this->updateAllPreparedLocked($prepared));
+        } finally {
+            self::discardPrepared($prepared);
+        }
+    }
+
+    /**
+     * @param array<string, array{entry: array{requires: list<string>, archive: string, sha256: string, version: ?string}, directory: string, archive: string}> $prepared
+     *
+     * @return array{
+     *     updated: list<array{name: string, from: ?string, to: ?string, copied: int, flushed: int}>,
+     *     failed: ?array{name: string, error: string}
+     * }
+     */
+    private function updateAllPreparedLocked(array $prepared): array
+    {
+        $updated = [];
+
+        foreach ($prepared as $name => $item) {
+            try {
+                $result = $this->updateLocked($name, $item);
+            } catch (RuntimeException $e) {
+                return $this->updateBatchResult($updated, ['name' => $name, 'error' => $e->getMessage()]);
             }
 
             $updated[] = ['name' => $name, ...$result];
         }
 
-        return ['updated' => $updated, 'failed' => null];
+        return $this->updateBatchResult($updated, null);
+    }
+
+    /**
+     * One result shape for the batch, so the two exits cannot drift.
+     *
+     * @param list<array{name: string, from: ?string, to: ?string, copied: int, flushed: int}> $updated
+     * @param array{name: string, error: string}|null                                         $failure
+     *
+     * @return array{
+     *     updated: list<array{name: string, from: ?string, to: ?string, copied: int, flushed: int}>,
+     *     failed: ?array{name: string, error: string}
+     * }
+     */
+    private function updateBatchResult(array $updated, ?array $failure): array
+    {
+        return ['updated' => $updated, 'failed' => $failure];
+    }
+
+    /**
+     * Remove the archives and extraction directories staged for a batch.
+     *
+     * @param array<string, array{entry: array{requires: list<string>, archive: string, sha256: string, version: ?string}, directory: string, archive: string}> $prepared
+     */
+    private static function discardPrepared(array $prepared): void
+    {
+        foreach ($prepared as $item) {
+            self::remove($item['directory']);
+            self::remove($item['archive']);
+        }
     }
 
     /**
@@ -486,6 +629,16 @@ final readonly class ModuleRegistry
      */
     public function rollback(string $name): array
     {
+        return ModuleInstaller::withLock(fn (): array => $this->rollbackLocked($name));
+    }
+
+    /**
+     * @return array{version: ?string, copied: int, flushed: int}
+     *
+     * @throws RuntimeException
+     */
+    private function rollbackLocked(string $name): array
+    {
         if (!ModuleCatalog::isValidName($name)) {
             throw new RuntimeException(sprintf("Invalid module name '%s'.", $name));
         }
@@ -524,7 +677,7 @@ final readonly class ModuleRegistry
 
         try {
             $this->replaceCatalogue($name, $catalogue, $backup);
-            $result = $this->installer->add($name);
+            $result = $this->installer->reinstall($name);
             (new ModuleCatalogueIndex($this->catalog))->write();
 
             $lock['modules'][$name] = [
@@ -549,7 +702,7 @@ final readonly class ModuleRegistry
                 $this->restoreCatalogue($name, $catalogue, $current['path']);
             } catch (\Throwable $restore) {
                 throw new RuntimeException(sprintf(
-                    'Rollback failed and the current version could not be restored: %s / %s',
+                    'Rollback failed and the current version could not be fully restored: %s / %s',
                     $e->getMessage(),
                     $restore->getMessage(),
                 ), 0, $e);
@@ -613,6 +766,41 @@ final readonly class ModuleRegistry
      */
     public function install(string $name): array
     {
+        $prepared = $this->prepareInstall($name);
+
+        try {
+            return ModuleInstaller::withLock(fn (): array => $this->installLocked($name, $prepared));
+        } finally {
+            foreach ($prepared['temporary'] as $path) {
+                self::remove($path);
+            }
+        }
+    }
+
+    /**
+     * Resolve the closure and download every archive before the lifecycle lock
+     * is taken.
+     *
+     * The lock protects the module tree and the registry lock file; network
+     * reads touch neither. A download that failed used to hold the lock for
+     * its whole duration, refusing a second writer before it had copied
+     * anything. Only the tree writes need the lock, so only they take it; the
+     * install phase re-reads what it needs under the lock.
+     *
+     * A partial stage is cleaned here, because the caller never sees the
+     * temporary paths when this method throws.
+     *
+     * @return array{
+     *     entries: array<string, array{requires: list<string>, archive: string, sha256: string, version: ?string}>,
+     *     staged: array<string, string>,
+     *     temporary: list<string>
+     * }
+     *
+     * @throws RuntimeException on a missing dependency, cycle, checksum mismatch
+     *                          or unsafe archive
+     */
+    private function prepareInstall(string $name): array
+    {
         if (!ModuleCatalog::isValidName($name)) {
             throw new RuntimeException(sprintf("Invalid module name '%s'.", $name));
         }
@@ -624,8 +812,6 @@ final readonly class ModuleRegistry
         $staged = [];
         /** @var list<string> $temporary */
         $temporary = [];
-        /** @var array<string, string> $copied module name => catalogue target */
-        $copied = [];
 
         try {
             foreach ($plan as $module) {
@@ -646,61 +832,100 @@ final readonly class ModuleRegistry
                 $temporary[] = $directory;
                 $temporary[] = $archive;
             }
-
-            try {
-                foreach ($staged as $module => $directory) {
-                    $target = rtrim($this->catalogueRoot, '/') . '/' . $module;
-
-                    if (is_dir($target)) {
-                        throw new RuntimeException(sprintf("Module '%s' already exists in the catalogue.", $module));
-                    }
-
-                    ModuleInstaller::copyTree($directory, $target);
-                    $copied[$module] = $target;
-                }
-            } catch (\Throwable $e) {
-                foreach ($copied as $target) {
-                    // Best effort: the original failure is the one worth reporting,
-                    // and remove() logs a cleanup that could not run.
-                    self::remove($target);
-                }
-
-                throw $e;
-            }
-
-            try {
-                $result = $this->installer->addWithDependencies($name);
-            } catch (\Throwable $e) {
-                foreach ($copied as $module => $target) {
-                    // An installed slice is keeping this catalogue entry alive; only
-                    // a module the installer never installed may be removed.
-                    if (!$this->catalog->isInstalled($module) && is_dir($target)) {
-                        // Best effort: the install refusal is the failure worth
-                        // reporting, and remove() logs a cleanup that could not run.
-                        self::remove($target);
-                    }
-                }
-
-                try {
-                    (new ModuleCatalogueIndex($this->catalog))->write();
-                } catch (\Throwable $e) {
-                    // The install refusal is the failure worth reporting; a stale
-                    // index is not, but it must not vanish without a trace.
-                    error_log('[modules] catalogue index refresh failed: ' . $e->getMessage());
-                }
-
-                throw $e;
-            }
-
-            (new ModuleCatalogueIndex($this->catalog))->write();
-            $this->rememberInstalled($staged, $entries);
-
-            return $result;
-        } finally {
+        } catch (\Throwable $e) {
             foreach ($temporary as $path) {
                 self::remove($path);
             }
+
+            throw $e;
         }
+
+        return ['entries' => $entries, 'staged' => $staged, 'temporary' => $temporary];
+    }
+
+    /**
+     * Copy the staged archives into the catalogue and install the closure
+     * under the lifecycle lock. A module another writer installed while the
+     * archives were downloading is skipped, not copied a second time.
+     *
+     * @param array{
+     *     entries: array<string, array{requires: list<string>, archive: string, sha256: string, version: ?string}>,
+     *     staged: array<string, string>,
+     *     temporary: list<string>
+     * } $prepared
+     *
+     * @return array{copied: int, flushed: int, installed: list<string>}
+     *
+     * @throws RuntimeException
+     */
+    private function installLocked(string $name, array $prepared): array
+    {
+        if (!ModuleCatalog::isValidName($name)) {
+            throw new RuntimeException(sprintf("Invalid module name '%s'.", $name));
+        }
+
+        $entries = $prepared['entries'];
+        /** @var array<string, string> $staged module name => extracted directory */
+        $staged = [];
+
+        foreach ($prepared['staged'] as $module => $directory) {
+            if (!$this->catalog->isInstalled($module)) {
+                $staged[$module] = $directory;
+            }
+        }
+
+        /** @var array<string, string> $copied module name => catalogue target */
+        $copied = [];
+
+        try {
+            foreach ($staged as $module => $directory) {
+                $target = rtrim($this->catalogueRoot, '/') . '/' . $module;
+
+                if (is_dir($target)) {
+                    throw new RuntimeException(sprintf("Module '%s' already exists in the catalogue.", $module));
+                }
+
+                ModuleInstaller::installTree($directory, $target);
+                $copied[$module] = $target;
+            }
+        } catch (\Throwable $e) {
+            foreach ($copied as $target) {
+                // Best effort: the original failure is the one worth reporting,
+                // and remove() logs a cleanup that could not run.
+                self::remove($target);
+            }
+
+            throw $e;
+        }
+
+        try {
+            $result = $this->installer->addWithDependencies($name);
+        } catch (\Throwable $e) {
+            foreach ($copied as $module => $target) {
+                // An installed slice is keeping this catalogue entry alive; only
+                // a module the installer never installed may be removed.
+                if (!$this->catalog->isInstalled($module) && is_dir($target)) {
+                    // Best effort: the install refusal is the failure worth
+                    // reporting, and remove() logs a cleanup that could not run.
+                    self::remove($target);
+                }
+            }
+
+            try {
+                (new ModuleCatalogueIndex($this->catalog))->write();
+            } catch (\Throwable $e) {
+                // The install refusal is the failure worth reporting; a stale
+                // index is not, but it must not vanish without a trace.
+                error_log('[modules] catalogue index refresh failed: ' . $e->getMessage());
+            }
+
+            throw $e;
+        }
+
+        (new ModuleCatalogueIndex($this->catalog))->write();
+        $this->rememberInstalled($staged, $entries);
+
+        return $result;
     }
 
     /**
@@ -1200,20 +1425,46 @@ final readonly class ModuleRegistry
     }
 
     /**
-     * Swap the catalogue in one sequence after the archive has been verified.
-     * The caller has already captured a backup of the old catalogue.
+     * Swap the catalogue in one visible step after the archive has been
+     * verified. The caller has already captured a backup of the old catalogue.
+     *
+     * The installed slice is NOT removed here. It stays in place while the
+     * catalogue changes and is replaced by `ModuleInstaller::reinstall()` in
+     * the same transaction; removing it here was the window in which a failed
+     * update left the site without a module the lock still described.
      */
     private function replaceCatalogue(string $name, string $catalogue, string $source): void
     {
-        if ($this->catalog->isInstalled($name)) {
-            $this->installer->remove($name, true);
+        $parent = dirname($catalogue);
+        $staging = $parent . DIRECTORY_SEPARATOR . '.install-' . basename($catalogue) . '-' . bin2hex(random_bytes(6));
+
+        try {
+            ModuleInstaller::copyTree($source, $staging);
+        } catch (\Throwable $e) {
+            self::remove($staging);
+
+            throw new RuntimeException(sprintf('Cannot stage the new catalogue for %s: %s', $name, $e->getMessage()), 0, $e);
         }
 
-        if (is_dir($catalogue)) {
-            ModuleInstaller::deleteTree($catalogue);
+        $trash = $parent . DIRECTORY_SEPARATOR . '.trash-' . basename($catalogue) . '-' . bin2hex(random_bytes(6));
+
+        if (is_dir($catalogue) && !@rename($catalogue, $trash)) {
+            self::remove($staging);
+
+            throw new RuntimeException(sprintf('Cannot move the previous catalogue of %s aside.', $name));
         }
 
-        ModuleInstaller::copyTree($source, $catalogue);
+        if (!@rename($staging, $catalogue)) {
+            if (is_dir($trash)) {
+                @rename($trash, $catalogue);
+            }
+
+            self::remove($staging);
+
+            throw new RuntimeException(sprintf('Cannot move the new catalogue of %s into place.', $name));
+        }
+
+        self::remove($trash);
     }
 
     /**
@@ -1223,16 +1474,8 @@ final readonly class ModuleRegistry
      */
     private function restoreCatalogue(string $name, string $catalogue, string $backup): void
     {
-        if ($this->catalog->isInstalled($name)) {
-            $this->installer->remove($name, true);
-        }
-
-        if (is_dir($catalogue)) {
-            ModuleInstaller::deleteTree($catalogue);
-        }
-
-        ModuleInstaller::copyTree($backup, $catalogue);
-        $this->installer->add($name);
+        $this->replaceCatalogue($name, $catalogue, $backup);
+        $this->installer->reinstall($name);
         (new ModuleCatalogueIndex($this->catalog))->write();
     }
 

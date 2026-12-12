@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types = 1);
+
+/**
+ * Rendered via Modules\Core\Application\Services\View\ViewRenderer.
+ * Variables are provided by the caller; $this is not available.
+ *
+ * The URL is displayed but never editable: a photo enters a gallery from the
+ * media grid, and this form only changes its alt text, its position or removes
+ * it. `items[<n>][id]` is what ties a row back to the stored item.
+ */
+
+if (!isset($viewRendererGuard)) {
+    throw new \RuntimeException('Template must be rendered via ViewRenderer.');
+}
+
+?>    <div class="m-card">
+        <h2 class="m-heading"><?php echo $galleryTitle; ?></h2>
+        <p class="m-muted">Slug <code><?php echo $gallerySlug; ?></code>. A page embeds it as
+            <code>{{gallery:<?php echo $gallerySlug; ?>}}</code>.</p>
+        <?php echo $error; ?>
+
+        <form class="m-form" method="post" action="<?php echo $saveUrl; ?>">
+            <?php echo $csrf . "\n"; ?>
+            <div class="m-field">
+                <label for="gallery_title">Title</label>
+                <input type="text" id="gallery_title" name="title" maxlength="160"
+                       value="<?php echo $galleryTitle; ?>" required>
+            </div>
+
+            <div class="m-table-scroll">
+                <table class="m-table">
+                    <thead>
+                        <tr>
+                            <th>Photo</th>
+                            <th style="width: 60%;">Alt text</th>
+                            <th style="width: 80px;">Position</th>
+                            <th>Remove</th>
+                        </tr>
+                    </thead>
+                    <tbody><?php echo $rows; ?></tbody>
+                </table>
+            </div>
+
+            <p class="m-muted">To add photos, select files in the <a href="<?php echo $url('media.index'); ?>">media library</a> and choose “Add to gallery”.</p>
+
+            <div class="cba-actions-row">
+                <button class="m-btn m-btn-primary" type="submit">Save gallery</button>
+                <a class="m-btn" href="<?php echo $backUrl; ?>">Back to galleries</a>
+            </div>
+        </form>
+    </div>
+    <div class="m-card">
+        <form method="post" action="<?php echo $deleteUrl; ?>" data-confirm="Delete this gallery and all its items?">
+            <?php echo $csrf . "\n"; ?>
+            <button class="m-btn m-btn-error" type="submit">Delete gallery</button>
+        </form>
+    </div>
+    <?php echo $toast; ?>

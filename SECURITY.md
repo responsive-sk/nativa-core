@@ -24,8 +24,8 @@ even when the tree boots on it.
 | PHP | `>=8.5.12 <9.0`; the newest 8.5 patch is the intent, the floor is the minimum |
 | Branch | `master` only; releases are commit hashes, there are no tagged versions |
 | Modules | the catalog in `modules/` — each module is supported with the kernel revision it ships beside |
-| Installed module slices (`src/Modules/<Name>/`) | **not** supported surface: operator state, gitignored, produced by `bin/cms module:add` |
-| Themes | `src/Themes/*` and `modules/Themes/*` as committed |
+| Installed module slices (`src/Modules/<Name>/`) | **not** supported surface: operator state, gitignored, produced by `bin/nativa module:add` |
+| Themes | `src/Modules/Core/Interfaces/HTTP/Theme/*` and `modules/Themes/*` as committed |
 
 Older PHP branches (8.2–8.4) receive upstream fixes, but this tree does not
 claim them: `mago.toml`, CI and the two tool configs are set to 8.5.
@@ -43,7 +43,7 @@ the repository directly, and the report will be moved into a private advisory.
 
 A useful report contains:
 
-- the affected surface: file, route (`/login`, `/blog/<slug>`, `bin/cms …`) or
+- the affected surface: file, route (`/login`, `/blog/<slug>`, `bin/nativa …`) or
   commit hash,
 - the version you measured, from the **serving** SAPI (`php-fpm -v`, or
   `/proc/<pid>/exe -v`), not from `php -v` in a shell,
@@ -65,7 +65,7 @@ What you can expect:
   middleware pipeline, session handling, CSRF, security headers, the rate
   limiter, markdown rendering, the error pages, `/robots.txt` and
   `/sitemap.xml`.
-- `bin/cms` and the CLI commands it dispatches.
+- `bin/nativa` and the CLI commands it dispatches.
 - Authentication and account surfaces: `/login`, `/register`,
   `/forgot-password`, `/reset-password`, admin access control, password policy.
 - Uploads and stored media, comment and question submission, inline editing.
@@ -77,7 +77,7 @@ What you can expect:
 
 - **Operator state**: `src/Modules/<Name>/` installed slices, `storage/`,
   `config/`, `.env`. These are runtime data on a deployment, not source.
-- **Documented development defaults**: `bin/cms user:operator` creates
+- **Documented development defaults**: `bin/nativa user:operator` creates
   `admin@example.test` / `admin1234` when no password is given. It is in the
   README, it is meant for a laptop, and it is shorter than the password policy
   on purpose — a deployment that leaves it in place is a deployment problem,

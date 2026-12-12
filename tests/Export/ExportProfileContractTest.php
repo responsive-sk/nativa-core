@@ -107,6 +107,29 @@ final class ExportProfileContractTest extends TestCase
             self::assertIsArray($data['deploy'], sprintf('%s deploy must be an object.', $where));
             self::assertNonEmptyString($data['deploy'], 'theme', $where . ' deploy');
 
+            if (array_key_exists('themes', $data)) {
+                $themes = self::listOfStrings($data['themes'], $where . ' themes');
+
+                foreach ($themes as $theme) {
+                    self::assertMatchesRegularExpression(
+                        '/^[a-z][a-z0-9]*$/',
+                        $theme,
+                        sprintf('%s themes must hold lowercase theme names.', $where),
+                    );
+                }
+
+                self::assertSame(
+                    array_values(array_unique($themes)),
+                    $themes,
+                    sprintf('%s names a theme twice.', $where),
+                );
+                self::assertContains(
+                    $data['deploy']['theme'],
+                    $themes,
+                    sprintf('%s deploys a theme it does not ship.', $where),
+                );
+            }
+
             $requiredPaths = self::listOfStrings($data['required_paths'], $where . ' required_paths');
             self::listOfStrings($data['pruned_paths'], $where . ' pruned_paths');
 
@@ -166,6 +189,74 @@ final class ExportProfileContractTest extends TestCase
     }
 
     #[Test]
+    public function aThemeSelectionNamesCatalogueThemes(): void
+    {
+        $catalogue = self::catalogue();
+
+        foreach (self::profiles() as $slug => $profile) {
+            $themes = $profile['data']['themes'] ?? null;
+
+            if (!is_array($themes)) {
+                continue;
+            }
+
+            foreach ($themes as $theme) {
+                if (!is_string($theme)) {
+                    continue;
+                }
+
+                $module = ucfirst($theme);
+
+                self::assertArrayHasKey(
+                    $module,
+                    $catalogue,
+                    sprintf('%s ships %s, which the catalogue does not carry.', $slug, $theme),
+                );
+                self::assertStringStartsWith(
+                    'modules/Themes/',
+                    $catalogue[$module]['source'] ?? '',
+                    sprintf('%s ships %s, which is a module and not a theme.', $slug, $module),
+                );
+            }
+        }
+    }
+
+    #[Test]
+    public function aThemeSelectionAndAPruneListAgree(): void
+    {
+        // The two used to contradict each other: a profile pruned the package
+        // of a theme it kept, and pruned slices the catalogue prune had already
+        // removed. A profile names its themes once, and a prune line that
+        // removes one of them is the drift this test exists to catch.
+        foreach (self::profiles() as $slug => $profile) {
+            $themes = $profile['data']['themes'] ?? null;
+
+            if (!is_array($themes) || [] === $themes) {
+                continue;
+            }
+
+            $entries = self::pruneEntries(dirname($profile['path']));
+            $entries = [...$entries, ...(array) ($profile['data']['pruned_paths'] ?? [])];
+
+            foreach ($themes as $theme) {
+                if (!is_string($theme)) {
+                    continue;
+                }
+
+                $module = ucfirst($theme);
+
+                foreach (['modules/Themes/' . $module, 'public/dist/' . $theme, 'Frontend/packages/' . $theme] as $shipped) {
+                    self::assertNotContains(
+                        $shipped,
+                        $entries,
+                        sprintf('%s ships %s and prunes %s; one of the two is wrong.', $slug, $theme, $shipped),
+                    );
+                }
+            }
+        }
+    }
+
+    #[Test]
     public function everyPruneEntryStillExistsInHead(): void
     {
         foreach (self::profiles() as $slug => $profile) {
@@ -202,6 +293,95 @@ final class ExportProfileContractTest extends TestCase
     }
 
     #[Test]
+    public function aContentSeedCarriesTheThreeContentTrees(): void
+    {
+        foreach (self::profiles() as $slug => $profile) {
+            $seed = $profile['data']['content_seed'] ?? null;
+
+            if (null === $seed) {
+                continue;
+            }
+
+            self::assertIsString($seed, sprintf('%s content_seed must be a string.', $slug));
+            self::assertNotSame('', $seed, sprintf('%s content_seed must not be empty.', $slug));
+
+            foreach (self::CONTENT_PATHS as $contentPath) {
+                $path = $seed . '/' . basename($contentPath);
+
+                self::assertSame(
+                    0,
+                    self::headStatus($path),
+                    sprintf('%s content_seed names %s, but HEAD has no such path.', $slug, $path),
+                );
+            }
+        }
+    }
+
+    #[Test]
+    public function aDatabaseSeedIsAPortableSnapshot(): void
+    {
+        foreach (self::profiles() as $slug => $profile) {
+            $seed = $profile['data']['database_seed'] ?? null;
+
+            if (null === $seed) {
+                continue;
+            }
+
+            self::assertIsString($seed, sprintf('%s database_seed must be a string.', $slug));
+            self::assertNotSame('', $seed, sprintf('%s database_seed must not be empty.', $slug));
+
+            $requiredPaths = $profile['data']['required_paths'] ?? null;
+            self::assertIsArray($requiredPaths, sprintf('%s required_paths must be a list.', $slug));
+            self::assertContains(
+                'config/seed',
+                $requiredPaths,
+                sprintf('%s carries a database seed but does not require config/seed.', $slug),
+            );
+
+            $manifestPath = $seed . '/manifest.json';
+            self::assertSame(
+                0,
+                self::headStatus($manifestPath),
+                sprintf('%s database_seed names %s, but HEAD has no such path.', $slug, $manifestPath),
+            );
+
+            $manifest = json_decode(
+                (string) file_get_contents(self::root() . '/' . $manifestPath),
+                true,
+                512,
+                JSON_THROW_ON_ERROR,
+            );
+
+            self::assertIsArray($manifest, sprintf('%s database seed manifest is not an object.', $slug));
+            self::assertSame(1, $manifest['format'] ?? null, sprintf('%s database seed has an unknown format.', $slug));
+
+            $databases = $manifest['databases'] ?? null;
+            self::assertIsArray($databases, sprintf('%s database seed names no databases.', $slug));
+            self::assertNotEmpty($databases, sprintf('%s database seed names no databases.', $slug));
+
+            foreach ($databases as $database) {
+                self::assertIsArray($database, sprintf('%s database seed has an invalid entry.', $slug));
+
+                $file = $database['file'] ?? null;
+                $hash = $database['sha256'] ?? null;
+
+                self::assertIsString($file, sprintf('%s database seed has an entry without a file.', $slug));
+                self::assertIsString($hash, sprintf('%s database seed has an entry without a hash.', $slug));
+                self::assertSame(
+                    0,
+                    self::headStatus($seed . '/' . $file),
+                    sprintf('%s database seed names %s/%s, but HEAD has no such file.', $slug, $seed, $file),
+                );
+                self::assertSame(
+                    $hash,
+                    hash_file('sha256', self::root() . '/' . $seed . '/' . $file),
+                    sprintf('%s database seed file %s does not match its hash.', $slug, $file),
+                );
+            }
+        }
+    }
+
+    #[Test]
     public function noTwoProfilesShareAMarkerOrRepository(): void
     {
         $markers = [];
@@ -228,6 +408,30 @@ final class ExportProfileContractTest extends TestCase
             $markers[$marker] = $slug;
             $repositories[$repository] = $slug;
         }
+    }
+
+    /**
+     * A profile's prune list, without comments and blank lines.
+     *
+     * @return list<string>
+     */
+    private static function pruneEntries(string $directory): array
+    {
+        $path = $directory . '/prune.txt';
+
+        self::assertFileExists($path, sprintf('%s carries no prune.txt.', $directory));
+
+        $entries = [];
+
+        foreach (file($path, FILE_IGNORE_NEW_LINES) ?: [] as $line) {
+            $entry = trim(explode('#', $line, 2)[0]);
+
+            if ('' !== $entry) {
+                $entries[] = $entry;
+            }
+        }
+
+        return $entries;
     }
 
     /**
@@ -273,7 +477,7 @@ final class ExportProfileContractTest extends TestCase
     }
 
     /**
-     * @return array<string, array{requires: list<string>}>
+     * @return array<string, array{source?: string, requires: list<string>}>
      */
     private static function catalogue(): array
     {
@@ -284,7 +488,7 @@ final class ExportProfileContractTest extends TestCase
         self::assertArrayHasKey('modules', $decoded, 'modules/catalogue.json has no modules map.');
         self::assertIsArray($decoded['modules'], 'modules/catalogue.json modules must be a map.');
 
-        /** @var array<string, array{requires: list<string>}> $modules */
+        /** @var array<string, array{source?: string, requires: list<string>}> $modules */
         $modules = $decoded['modules'];
 
         return $modules;
@@ -320,6 +524,24 @@ final class ExportProfileContractTest extends TestCase
         }
 
         return $strings;
+    }
+
+    private static function headStatus(string $path): int
+    {
+        $output = [];
+        $status = 0;
+
+        exec(
+            sprintf(
+                'git -C %s cat-file -e %s 2>/dev/null',
+                escapeshellarg(self::root()),
+                escapeshellarg('HEAD:' . $path),
+            ),
+            $output,
+            $status,
+        );
+
+        return $status;
     }
 
     private static function root(): string

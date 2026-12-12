@@ -101,16 +101,12 @@ final class LocalThumbnail
         $side = min($edge, $width, $height);
 
         if ($side < 1) {
-            imagedestroy($image);
-
             return null;
         }
 
         $square = imagecreatetruecolor($side, $side);
 
         if (!$square instanceof \GdImage) {
-            imagedestroy($image);
-
             return null;
         }
 
@@ -135,9 +131,6 @@ final class LocalThumbnail
         $written = 'jpg' === self::targetExtension($path)
             ? imagejpeg($square, $target, 82)
             : imagepng($square, $target, 6);
-
-        imagedestroy($square);
-        imagedestroy($image);
 
         return $written ? $relative : null;
     }

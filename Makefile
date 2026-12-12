@@ -57,12 +57,12 @@ MARIADB_DSN ?= host=127.0.0.1;port=3306;user=root;password=root
 MARIADB_PREFIX ?= nativa_
 
 test-postgres: ## Gate: the PostgreSQL suite against a real server, migrated first (PG_DSN=…)
-	DB_DRIVER=pgsql DB_DSN="$(PG_DSN)" $(PHP) bin/cms migrate
+	DB_DRIVER=pgsql DB_DSN="$(PG_DSN)" $(PHP) bin/nativa migrate
 	DB_DRIVER=pgsql DB_DSN="$(PG_DSN)" $(COMPOSER) test -- --testsuite postgres --fail-on-skipped
 
 test-mariadb: ## Gate: the MariaDB suite against a real server, migrated first (MARIADB_DSN=…, MARIADB_PREFIX=…)
 	DB_DRIVER=mariadb DB_DSN="$(MARIADB_DSN)" DB_DATABASE_PREFIX="$(MARIADB_PREFIX)" $(PHP) bin/build/mariadb-preflight.php
-	DB_DRIVER=mariadb DB_DSN="$(MARIADB_DSN)" DB_DATABASE_PREFIX="$(MARIADB_PREFIX)" $(PHP) bin/cms migrate
+	DB_DRIVER=mariadb DB_DSN="$(MARIADB_DSN)" DB_DATABASE_PREFIX="$(MARIADB_PREFIX)" $(PHP) bin/nativa migrate
 	DB_DRIVER=mariadb DB_DSN="$(MARIADB_DSN)" DB_DATABASE_PREFIX="$(MARIADB_PREFIX)" $(COMPOSER) test -- --testsuite mariadb --fail-on-skipped
 
 ##@ Mago
@@ -104,4 +104,4 @@ assets: ## Build the theme bundles in-tree (pnpm workspace under Frontend/packag
 
 ##@ Development
 dev: ## Start the local dev server (localhost:8000)
-	$(PHP) -S 127.0.0.1:8000 -t public/
+	$(PHP) -S 127.0.0.1:8000 -t public/ bin/dev/dev-server-router.php

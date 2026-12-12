@@ -1,0 +1,17 @@
+{
+  "name": "@nativa/theme-iskra",
+  "version": "0.1.0",
+  "description": "Nativa iskra theme — the Svelte island over server-rendered HTML, bundled by Vite for the ES2015 / Chrome 70 baseline.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^6.2.1",
+    "svelte": "^5.60.2"
+  }
+}

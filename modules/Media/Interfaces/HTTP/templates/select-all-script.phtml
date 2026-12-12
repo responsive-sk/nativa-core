@@ -3,7 +3,7 @@
 declare(strict_types = 1);
 
 /**
- * Rendered via View\ViewRenderer.
+ * Rendered via Modules\Core\Application\Services\View\ViewRenderer.
  * Variables are provided by the caller; $this is not available.
  */
 
@@ -19,6 +19,7 @@ if (!isset($viewRendererGuard)) {
                     <input type="checkbox" id="select-all">
                     Select all
                 </label>
+                <?php echo $galleryControls . "\n"; ?>
                 <button class="m-btn m-btn-error m-btn-sm m-btn-icon" type="submit" data-confirm="Delete selected files?" title="Delete selected"><?php echo $iconDelete; ?></button>
             </div>
         </div>

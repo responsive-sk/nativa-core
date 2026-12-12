@@ -143,7 +143,7 @@ final class CardboardServices
     {
         if (!class_exists($class)) {
             throw new \RuntimeException(
-                sprintf("Cardboard requires the '%s' module (bin/cms module:add %s).", $module, $module),
+                sprintf("Cardboard requires the '%s' module (bin/nativa module:add %s).", $module, $module),
             );
         }
     }

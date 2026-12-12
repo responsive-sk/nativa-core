@@ -1,0 +1,215 @@
+/*
+ * date-picker.css: the shared calendar for `date-picker.ts`.
+ *
+ * Every theme imports this file once, next to its own form styles. The colours
+ * come from `--ndp-*` variables, with the generated form palette as the
+ * fallback, so a theme that already defines `--form-surface` and friends gets
+ * a calendar that belongs to it without another stylesheet. A theme with a
+ * different palette (ohniva, boson, mono, nativa) sets the `--ndp-*` variables
+ * on its form block in its own sheet.
+ *
+ * The `ndp-` classes are a contract between this stylesheet and its script,
+ * not a theme's vocabulary: there is one picker, and a second copy of these
+ * rules is the defect this file exists to prevent.
+ *
+ * Chrome 70 baseline: no @layer, no :has(), no color-mix().
+ */
+
+.ndp-field {
+  position: relative;
+}
+
+/* The input's field also carries the label, so the toggle and the popover
+   anchor to this block instead, which spans the input and nothing above it. */
+.ndp-anchor {
+  position: relative;
+  display: block;
+}
+
+.ndp-field input {
+  padding-right: 2.8em;
+  background-image: none;
+}
+
+.ndp-toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ndp-radius, var(--form-radius, 4px));
+  background: transparent;
+  box-shadow: none;
+  color: var(--ndp-ink, var(--form-ink, #1d2327));
+  line-height: 1;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.ndp-toggle:hover {
+  background: transparent;
+  color: var(--ndp-link, var(--ndp-accent, var(--form-accent, #1f6feb)));
+}
+
+.ndp-toggle svg {
+  display: block;
+  margin: 0 auto;
+}
+
+.ndp-popover {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  left: 0;
+  box-sizing: border-box;
+  width: 286px;
+  max-width: 82vw;
+  padding: 10px;
+  border: 1px solid var(--ndp-border, var(--form-border, #c9d2d6));
+  border-radius: var(--ndp-radius, var(--form-radius, 4px));
+  background-color: var(--ndp-bg, var(--form-surface, #fff));
+  background-image: var(--ndp-pattern, none);
+  box-shadow: var(--ndp-shadow, 0 8px 22px rgba(0, 0, 0, 0.25));
+  color: var(--ndp-ink, var(--form-ink, #1d2327));
+}
+
+.ndp-popover[hidden] {
+  display: none;
+}
+
+.ndp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 8px;
+}
+
+.ndp-title {
+  margin: 0;
+  color: var(--ndp-title, var(--ndp-link, var(--ndp-accent, var(--form-accent, #1f6feb))));
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.ndp-nav {
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ndp-radius, var(--form-radius, 4px));
+  background: transparent;
+  box-shadow: none;
+  color: var(--ndp-ink, var(--form-ink, #1d2327));
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  text-shadow: none;
+  cursor: pointer;
+}
+
+.ndp-nav:hover {
+  background: var(--ndp-hover-bg, rgba(0, 0, 0, 0.08));
+  color: var(--ndp-hover-ink, var(--ndp-ink, var(--form-ink, #1d2327)));
+}
+
+.ndp-week,
+.ndp-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+/* Cascade gives every div a clearfix pseudo-element, and a grid counts it as
+   an item, which pushes the first cell into an empty column. */
+.ndp-week::before,
+.ndp-week::after,
+.ndp-grid::before,
+.ndp-grid::after {
+  content: none;
+  display: none;
+}
+
+.ndp-weekday {
+  padding: 4px 0;
+  color: var(--ndp-muted, var(--form-hint, #62707a));
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  text-align: center;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ndp-blank,
+.ndp-day {
+  height: 32px;
+}
+
+.ndp-day {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ndp-radius, var(--form-radius, 4px));
+  background: transparent;
+  box-shadow: none;
+  color: var(--ndp-ink, var(--form-ink, #1d2327));
+  font-family: var(--ndp-font, inherit);
+  font-size: 13px;
+  line-height: 1;
+  text-shadow: none;
+  cursor: pointer;
+}
+
+.ndp-day:hover {
+  background: var(--ndp-hover-bg, rgba(0, 0, 0, 0.08));
+  color: var(--ndp-hover-ink, var(--ndp-ink, var(--form-ink, #1d2327)));
+}
+
+.ndp-day--today {
+  box-shadow: inset 0 0 0 1px var(--ndp-border, var(--form-border, #c9d2d6));
+}
+
+.ndp-day--selected {
+  background: var(--ndp-accent, var(--form-accent, #1f6feb));
+  color: var(--ndp-accent-ink, var(--form-accent-ink, #fff));
+}
+
+.ndp-day--selected:hover {
+  background: var(--ndp-accent, var(--form-accent, #1f6feb));
+  color: var(--ndp-accent-ink, var(--form-accent-ink, #fff));
+}
+
+.ndp-foot {
+  display: flex;
+  justify-content: space-between;
+  margin: 8px 0 0;
+}
+
+.ndp-action {
+  margin: 0;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--ndp-radius, var(--form-radius, 4px));
+  background: transparent;
+  box-shadow: none;
+  color: var(--ndp-link, var(--ndp-accent, var(--form-accent, #1f6feb)));
+  font-family: var(--ndp-font, inherit);
+  font-size: 12px;
+  text-shadow: none;
+  cursor: pointer;
+}
+
+.ndp-action:hover {
+  background: var(--ndp-hover-bg, rgba(0, 0, 0, 0.08));
+  color: var(--ndp-hover-ink, var(--ndp-ink, var(--form-ink, #1d2327)));
+}
+
+.ndp-toggle:focus,
+.ndp-nav:focus,
+.ndp-day:focus,
+.ndp-action:focus {
+  outline: 1px solid var(--ndp-link, var(--ndp-accent, var(--form-accent, #1f6feb)));
+  outline-offset: 1px;
+}

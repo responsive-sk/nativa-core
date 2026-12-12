@@ -88,12 +88,16 @@ final class MarkRoutePolicy
         // readable, and the audit log still says exactly which action ran.
         '/mark/articles'         => Permissions::CONTENT,
         '/mark/pages'            => Permissions::CONTENT,
+        '/mark/presentations'    => Permissions::CONTENT,
         '/mark/categories'       => Permissions::CONTENT,
         '/mark/tags'             => Permissions::CONTENT,
         '/mark/comments'         => Permissions::CONTENT,
         '/mark/questions'        => Permissions::CONTENT,
         '/mark/media'            => Permissions::CONTENT,
         '/mark/forms'            => Permissions::CONTENT,
+        '/mark/glossary'         => Permissions::CONTENT,
+        '/mark/events'           => Permissions::CONTENT,
+        '/mark/reservations'     => Permissions::CONTENT,
         '/mark/outbox'           => Permissions::ROLES,
 
         // Operational consoles. Running a queued job or reading the schedule

@@ -50,6 +50,10 @@ final class MarkRouteUrlNamesTest extends TestCase
     #[Test]
     public function noPanelNavigationIsBuiltFromAPathLiteral(): void
     {
+        if (!is_dir(APP_BASE_PATH . '/modules/Cardboard') && !is_dir(APP_BASE_PATH . '/src/Modules/Cardboard')) {
+            self::markTestSkipped('The admin is not in this export, so there is no panel navigation to scan.');
+        }
+
         $root = is_dir(APP_BASE_PATH . '/modules')
             ? APP_BASE_PATH . '/modules'
             : APP_BASE_PATH . '/src/Modules';

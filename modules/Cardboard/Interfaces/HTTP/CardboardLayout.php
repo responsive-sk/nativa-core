@@ -12,11 +12,11 @@ use Modules\Core\Interfaces\HTTP\Middleware\CsrfMiddleware;
 use Modules\Core\Interfaces\HTTP\Router;
 use Modules\Core\Kernel\Contracts\RouterInterface;
 use Modules\Navigation\Infrastructure\Registry\NavBadgeRegistry;
-use Shell\ShellContextProviderRegistry;
-use Themes\AssetManager;
-use Themes\ThemeResolver;
-use View\InlineJs;
-use View\ViewRenderer;
+use Modules\Core\Application\Services\ShellContextProviderRegistry;
+use Modules\Core\Application\Services\AssetManager;
+use Modules\Core\Interfaces\HTTP\ThemeResolver;
+use Modules\Core\Application\Services\View\InlineJs;
+use Modules\Core\Application\Services\View\ViewRenderer;
 
 /**
  * CardboardLayout — shared admin page shell (task 9.5).
@@ -28,6 +28,13 @@ use View\ViewRenderer;
  */
 final class CardboardLayout
 {
+    /**
+     * What a table cell shows when its row has no value. A word, not a dash:
+     * the panel prints the dash as a separator in its prose, so a lone one in
+     * a cell reads as punctuation rather than as "nothing here".
+     */
+    public const EMPTY_VALUE = 'n/a';
+
     /**
      * @param list<array{label: string, href: string}>               $actions
      * @param list<array{label: string, href: string, icon: string}> $recentItems
@@ -348,6 +355,8 @@ final class CardboardLayout
             'design'    => 'Design',
             'cache'     => 'Cache',
             'database'  => 'Database',
+            'mail'      => 'Mail',
+            'seo'       => 'SEO',
             'nav'       => 'Navigation',
             'panel-nav' => 'Panel Nav',
             'modules'   => 'Modules',
@@ -775,7 +784,33 @@ final class CardboardLayout
      */
     private static function navBadgeHtml(string $navHref): string
     {
-        $count = NavBadgeRegistry::for($navHref);
+        return self::badgeSpan(NavBadgeRegistry::for($navHref));
+    }
+
+    /**
+     * The badge for a group button: the sum of every visible
+     * descendant's badge, asked after `hierarchicalItems()` has
+     * dropped what the session may not reach, exactly like a
+     * leaf badge. A group with no waiting work renders nothing.
+     *
+     * @param array{id: string, label: string, href: string, children: list<array{href: string, children: array}>} $item
+     */
+    private static function navGroupBadgeHtml(array $item): string
+    {
+        $counts = [];
+        $collect = function (array $node) use (&$collect, &$counts): void {
+            foreach ($node['children'] ?? [] as $child) {
+                $counts[] = NavBadgeRegistry::for($child['href']);
+                $collect($child);
+            }
+        };
+        $collect($item);
+
+        return self::badgeSpan(NavBadgeRegistry::sumBadges($counts));
+    }
+
+    private static function badgeSpan(?int $count): string
+    {
         if (null === $count) {
             return '';
         }
@@ -807,6 +842,7 @@ final class CardboardLayout
         $html .= '<button type="button" class="layout-sidebar__link layout-sidebar__link--group" data-toggle-group="' . $groupId . '" aria-expanded="' . ($isExpanded ? 'true' : 'false') . '">';
         $html .= $icon;
         $html .= '<span class="layout-sidebar__link-label">' . self::e($item['label']) . '</span>';
+        $html .= self::navGroupBadgeHtml($item);
         $html .= $chevron;
         $html .= '</button>';
         $html .= '<div class="layout-sidebar__children"><div class="layout-sidebar__children-inner">';

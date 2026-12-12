@@ -204,6 +204,10 @@ final class MediaIndexRenderingTest extends TestCase
             ['path' => '/mark/media/{id}/delete', 'method' => 'POST', 'name' => 'media.delete', 'handlerMethod' => null, 'action' => MediaIndexAction::class],
             // The select-all script posts a batch delete by name too.
             ['path' => '/mark/media/batch-delete', 'method' => 'POST', 'name' => 'media.batch-delete', 'handlerMethod' => null, 'action' => MediaIndexAction::class],
+            // The grid's gallery control resolves these names, and with an
+            // empty library it renders a link to the gallery list.
+            ['path' => '/mark/media/galleries', 'method' => 'GET', 'name' => 'media.galleries', 'handlerMethod' => null, 'action' => MediaIndexAction::class],
+            ['path' => '/mark/media/galleries/add', 'method' => 'POST', 'name' => 'media.gallery-add', 'handlerMethod' => null, 'action' => MediaIndexAction::class],
             // The folder manager is part of the same page: its forms resolve
             // these names, so the router has to know them too.
             ['path' => '/mark/media/folders/create', 'method' => 'POST', 'name' => 'media.folder-create', 'handlerMethod' => null, 'action' => MediaIndexAction::class],

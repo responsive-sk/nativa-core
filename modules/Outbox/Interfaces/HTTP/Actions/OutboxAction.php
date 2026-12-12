@@ -117,7 +117,7 @@ final class OutboxAction
             'Created' => $message->createdAt(),
         ] as $label => $value) {
             $rows .= '<tr><td>' . $label . '</td><td class="m-mono">'
-                . CardboardLayout::e(null !== $value && '' !== $value ? CardboardLayout::formatTime($value) : '—') . '</td></tr>';
+                . CardboardLayout::e(null !== $value && '' !== $value ? CardboardLayout::formatTime($value) : CardboardLayout::EMPTY_VALUE) . '</td></tr>';
         }
 
         $error = $message->errorMessage();

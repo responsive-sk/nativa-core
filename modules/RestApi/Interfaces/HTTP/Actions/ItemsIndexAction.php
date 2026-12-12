@@ -78,7 +78,7 @@ final class ItemsIndexAction
             $cells = [];
 
             if (null === $id || '' === $id) {
-                $cells[] = '—';
+                $cells[] = CardboardLayout::EMPTY_VALUE;
             } else {
                 $href = $this->url('mark.rest.item', ['id' => $spec->service->id, 'resource' => $resource->name, 'item' => (string) $id]);
                 $cells[] = ['html' => '<a href="' . CardboardLayout::e($href) . '">' . CardboardLayout::e(PanelHtml::format($id)) . '</a>'];

@@ -9,7 +9,7 @@ use RuntimeException;
 /**
  * CommandOptions — the argv rules every command shares.
  *
- * `bin/cms` hands each command its own arguments, index 0 being the command
+ * `bin/nativa` hands each command its own arguments, index 0 being the command
  * name. Before this class there were three parsers with three ideas of what a
  * typo means: the Clickhouse commands refused `--dry-runn`, the Blog command
  * accepted `--format` with no value and fell back to its default, and the

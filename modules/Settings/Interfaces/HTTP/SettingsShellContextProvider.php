@@ -5,13 +5,13 @@ declare(strict_types = 1);
 namespace Modules\Settings\Interfaces\HTTP;
 
 use Modules\Core\Domain\MarkRoutePolicy;
-use Shell\ShellContextProvider;
-use Shell\ShellNavItem;
-use Themes\ThemePreference;
-use Themes\ThemeSettingValues;
-use Shell\AsShellContextProvider;
-use Themes\ThemeRegistry;
-use Themes\ThemeResolver;
+use Modules\Core\Domain\Contracts\ShellContextProvider;
+use Modules\Core\Domain\ShellNavItem;
+use Modules\Core\Domain\ThemePreference;
+use Modules\Core\Domain\ThemeSettingValues;
+use Modules\Core\Infrastructure\Attributes\AsShellContextProvider;
+use Modules\Core\Interfaces\HTTP\ThemeRegistry;
+use Modules\Core\Interfaces\HTTP\ThemeResolver;
 use Modules\Settings\Application\DTOs\MenuItemDTO;
 
 /**
@@ -33,6 +33,13 @@ use Modules\Settings\Application\DTOs\MenuItemDTO;
  * the port. With no answer, a site renamed to `responsive.sk` still shipped
  * `<title>Nativa PHP Core</title>`, the kernel's literal, on every page: the
  * stored name reached the admin chrome and nowhere else.
+ *
+ * ## Labels and languages
+ *
+ * A seeded row carries a `label_key` (`nav.home`), and the shell port resolves
+ * it in the request's locale; the stored `label` is the floor when the Locales
+ * module cannot answer. A row the operator typed has no key, so its wording is
+ * content and the kernel never rewrites it.
  *
  * ## What a visitor may see
  *
@@ -65,7 +72,7 @@ use Modules\Settings\Application\DTOs\MenuItemDTO;
  * `[]`, the port's own "no menu" answer. A provider that THROWS is not caught
  * (see `ShellContextProviderRegistry`): a table the deployment has not migrated
  * is a broken deployment, and a menu that silently disappears is one its owner
- * cannot see. `bin/cms migrate` — or the first request after a fresh checkout —
+ * cannot see. `bin/nativa migrate` — or the first request after a fresh checkout —
  * is what creates the table.
  */
 // Priority -100 ("lower sorts first"): the stored theme vote must sort before
@@ -281,6 +288,7 @@ final class SettingsShellContextProvider implements ShellContextProvider
             children: array_values(array_filter(
                 array_map(static fn (MenuItemDTO $child): ?ShellNavItem => self::navItem($child, $signedIn), $item->children()),
             )),
+            translationKey: '' !== $item->labelKey() ? $item->labelKey() : null,
         );
     }
 

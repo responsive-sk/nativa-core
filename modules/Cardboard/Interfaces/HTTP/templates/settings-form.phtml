@@ -3,7 +3,7 @@
 declare(strict_types = 1);
 
 /**
- * Rendered via View\ViewRenderer.
+ * Rendered via Modules\Core\Application\Services\View\ViewRenderer.
  * Variables are provided by the caller; $this is not available.
  */
 
@@ -11,11 +11,17 @@ if (!isset($viewRendererGuard)) {
     throw new \RuntimeException('Template must be rendered via ViewRenderer.');
 }
 
+$activeTab = isset($activeTab) && is_string($activeTab) && '' !== $activeTab ? $activeTab : 'general';
+$mailCard = $mailCard ?? '';
+$seoCard = $seoCard ?? '';
+$noticeHtml = $noticeHtml ?? '';
+
 ?>    <?php echo $errorHtml . "\n"; ?>
+    <?php echo $noticeHtml . "\n"; ?>
     <div class="m-tabs" id="settings-tabs">
         <?php echo $settingsTabs . "\n"; ?>
 
-        <div class="m-tab-panel m-tab-panel--active" id="panel-general" data-tab-panel="general">
+        <div class="m-tab-panel<?php echo 'general' === $activeTab ? ' m-tab-panel--active' : ''; ?>" id="panel-general" data-tab-panel="general">
             <div class="m-card">
                 <h2 class="m-heading">Site settings</h2>
                 <form class="m-form" method="POST" action="<?php echo $url('mark.settings.site'); ?>">
@@ -45,7 +51,7 @@ if (!isset($viewRendererGuard)) {
             </div>
         </div>
 
-        <div class="m-tab-panel" id="panel-design" data-tab-panel="design">
+        <div class="m-tab-panel<?php echo 'design' === $activeTab ? ' m-tab-panel--active' : ''; ?>" id="panel-design" data-tab-panel="design">
             <div class="m-card">
                 <h2 class="m-heading">Design tokens</h2>
                 <?php echo $tokenTable . "\n"; ?>
@@ -61,7 +67,7 @@ if (!isset($viewRendererGuard)) {
             <?php echo $themeSettingsCard . "\n"; ?>
         </div>
 
-        <div class="m-tab-panel" id="panel-cache" data-tab-panel="cache">
+        <div class="m-tab-panel<?php echo 'cache' === $activeTab ? ' m-tab-panel--active' : ''; ?>" id="panel-cache" data-tab-panel="cache">
             <div class="m-card">
                 <h2 class="m-heading">Page Cache</h2>
                 <p class="m-muted m-card-intro">File-based cache in <code>storage/cache/pages/</code> served when the rate limit is exceeded. Cached pages expire after 5 minutes.</p>
@@ -72,11 +78,19 @@ if (!isset($viewRendererGuard)) {
             </div>
         </div>
 
-        <div class="m-tab-panel" id="panel-database" data-tab-panel="database">
+        <div class="m-tab-panel<?php echo 'database' === $activeTab ? ' m-tab-panel--active' : ''; ?>" id="panel-database" data-tab-panel="database">
             <?php echo $databaseCard . "\n"; ?>
         </div>
 
-        <div class="m-tab-panel" id="panel-nav" data-tab-panel="nav">
+        <div class="m-tab-panel<?php echo 'mail' === $activeTab ? ' m-tab-panel--active' : ''; ?>" id="panel-mail" data-tab-panel="mail">
+            <?php echo $mailCard . "\n"; ?>
+        </div>
+
+        <div class="m-tab-panel<?php echo 'seo' === $activeTab ? ' m-tab-panel--active' : ''; ?>" id="panel-seo" data-tab-panel="seo">
+            <?php echo $seoCard . "\n"; ?>
+        </div>
+
+        <div class="m-tab-panel<?php echo 'nav' === $activeTab ? ' m-tab-panel--active' : ''; ?>" id="panel-nav" data-tab-panel="nav">
             <div class="m-card">
                 <h2 class="m-heading">Navigation (header)</h2>
                 <?php echo $navTable . "\n"; ?>
@@ -85,6 +99,7 @@ if (!isset($viewRendererGuard)) {
                     <div class="m-form-grid">
                         <input type="text" name="label" placeholder="Label" required>
                         <input type="text" name="href" placeholder="/path or https://…" required class="m-form-grid__wide">
+                        <input type="text" name="label_key" placeholder="Translation key (optional, e.g. nav.contact)">
                         <input type="number" name="sort_order" placeholder="Sort" value="0">
                     </div>
                     <div><button class="m-btn m-btn-primary" type="submit">Add nav item</button></div>
@@ -92,7 +107,7 @@ if (!isset($viewRendererGuard)) {
             </div>
         </div>
 
-        <div class="m-tab-panel" id="panel-panel-nav" data-tab-panel="panel-nav">
+        <div class="m-tab-panel<?php echo 'panel-nav' === $activeTab ? ' m-tab-panel--active' : ''; ?>" id="panel-panel-nav" data-tab-panel="panel-nav">
             <div class="m-card m-card--scroll-x">
                 <h2 class="m-heading">Mark panel navigation</h2>
                 <p class="m-muted m-card-intro">Manage which pages appear in the Mark sidebar/top bar, their order, and visibility. Changes apply immediately.</p>
@@ -115,7 +130,7 @@ if (!isset($viewRendererGuard)) {
             </div>
         </div>
     </div>
-    <?php $settingsTableScript = View\InlineJs::file('Modules/Cardboard/Interfaces/HTTP/assets/scripts/settings-table.js'); ?>
+    <?php $settingsTableScript = Modules\Core\Application\Services\View\InlineJs::file('Modules/Cardboard/Interfaces/HTTP/assets/scripts/settings-table.js'); ?>
     <script nonce="__CSP_NONCE_PLACEHOLDER__"><?php echo $settingsTableScript; ?></script>
-    <?php $settingsTabsScript = View\InlineJs::file('Modules/Cardboard/Interfaces/HTTP/assets/scripts/settings-tabs.js'); ?>
+    <?php $settingsTabsScript = Modules\Core\Application\Services\View\InlineJs::file('Modules/Cardboard/Interfaces/HTTP/assets/scripts/settings-tabs.js'); ?>
     <script nonce="__CSP_NONCE_PLACEHOLDER__"><?php echo $settingsTabsScript; ?></script>

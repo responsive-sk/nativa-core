@@ -10,7 +10,7 @@ use Modules\Core\Infrastructure\Http\Request;
 use Modules\Core\Infrastructure\Http\Response;
 use Modules\Core\Interfaces\HTTP\Attributes\Route;
 use Modules\Core\Interfaces\HTTP\ResolvesRouteUrls;
-use Modules\Media\Interfaces\HTTP\MediaFolderResponses;
+use Modules\Media\Interfaces\HTTP\MediaWriteResponses;
 use Modules\Media\Interfaces\HTTP\MediaServices;
 
 /**
@@ -35,7 +35,7 @@ final class MediaFolderCreateAction
         $result = MediaServices::folders()->create(is_string($raw) ? $raw : '');
 
         if (!$result->ok) {
-            return MediaFolderResponses::refusal($this->router(), $request, $result->error());
+            return MediaWriteResponses::refusal($request, $result->error(), $this->url('media.index'));
         }
 
         $path = $result->context['path'];
@@ -48,6 +48,11 @@ final class MediaFolderCreateAction
             $request->getClientIp(),
         );
 
-        return MediaFolderResponses::success($this->router(), $request, 'Folder ' . $path . ' created.', $path);
+        return MediaWriteResponses::success(
+            $request,
+            'Folder ' . $path . ' created.',
+            $this->url('media.index'),
+            ['folder' => $path],
+        );
     }
 }

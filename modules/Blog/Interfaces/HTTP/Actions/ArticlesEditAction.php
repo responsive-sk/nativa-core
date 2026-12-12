@@ -11,6 +11,7 @@ use Modules\Blog\Application\Services\CoverJobs;
 use Modules\Blog\Application\Services\BlogPageCache;
 use Modules\Cardboard\Application\Services\CardboardLocale;
 use Modules\Cardboard\Interfaces\HTTP\CardboardLayout;
+use Modules\Cardboard\Interfaces\HTTP\MarkTabs;
 use Modules\Core\Infrastructure\Http\Request;
 use Modules\Core\Infrastructure\Http\Response;
 use Modules\Core\Interfaces\HTTP\ResolvesRouteUrls;
@@ -69,7 +70,10 @@ final class ArticlesEditAction
             $override = $data;
             $override['passthrough'] = $fallbackData['passthrough'];
 
-            return Response::html($this->form($fallback, $slug, $locale, $override, $errors, $request), 400);
+            return Response::html(
+                $this->form($fallback, $slug, $locale, $override, $errors, $request, $this->refusedStage($data)),
+                400,
+            );
         }
 
         $meta = array_merge(ArticleFormPayload::passthroughMeta($request), $this->buildMeta($data));
@@ -138,14 +142,21 @@ final class ArticlesEditAction
      * @param array{meta: array<string, mixed>, body: string} $article
      * @param array<string, mixed>                            $override
      * @param list<string>                                    $errors
+     * @param string|null                                     $refusedStage the tab the refusal names, if any
      */
-    private function form(array $article, string $slug, string $locale, array $override = [], array $errors = [], ?Request $request = null): string
-    {
+    private function form(
+        array $article,
+        string $slug,
+        string $locale,
+        array $override = [],
+        array $errors = [],
+        ?Request $request = null,
+        ?string $refusedStage = null,
+    ): string {
         $data = $override ?: $this->normalizeArticle($article, $slug);
         $localeParam = ContentLocaleServices::mapper()->languageCode($locale);
         $slugEscaped = CardboardLayout::e($slug);
         $backHref = $this->url('articles.index') . '?locale=' . $localeParam;
-        $fields = $this->passthroughFields($data) . $this->formFields($data, $slug, $locale);
         $bodyValue = CardboardLayout::e($data['body']);
         $questionContext = $this->questionContext($slug, $locale);
 
@@ -153,20 +164,45 @@ final class ArticlesEditAction
         $hxPost = $htmx ? ' hx-post="' . CardboardLayout::e($this->url('articles.edit', ['slug' => $slugEscaped])) . '?locale=' . $localeParam . '" hx-indicator="#edit-spinner"' : '';
         $spinner = '<span class="htmx-indicator" id="edit-spinner">⏳</span> ';
 
+        $tabs = [
+            [
+                'key' => 'details',
+                'title' => 'Article',
+                'body' => $this->articleFields($data, $slug, $locale),
+            ],
+            [
+                'key' => 'cover',
+                'title' => 'Cover',
+                'body' => $this->coverFields($data),
+            ],
+            [
+                'key' => 'publishing',
+                'title' => 'Publishing',
+                'body' => $this->publishingFields($data),
+            ],
+            [
+                'key' => 'content',
+                'title' => 'Content',
+                'body' => '<div class="m-card"><label class="m-label--field">Content (Markdown)</label>'
+                    . '<textarea id="body" name="body" rows="20" class="m-textarea--code">' . $bodyValue . '</textarea></div>'
+                    . $questionContext,
+            ],
+        ];
+
         $content = '<form method="POST" action="' . CardboardLayout::e($this->url('articles.edit', ['slug' => $slugEscaped])) . '?locale=' . $localeParam . '"' . $hxPost . '>'
             . CardboardLayout::messages($errors, 'err')
             . CardboardLayout::csrfField()
-            . $fields
-            . $questionContext
-            . '<div class="m-card"><label class="m-label--field">Content (Markdown)</label>'
-            . '<textarea id="body" name="body" rows="20" class="m-textarea--code">' . $bodyValue . '</textarea></div>'
+            . $this->passthroughFields($data)
+            . '<input type="hidden" name="locale" value="' . CardboardLayout::e($data['locale'] ?? $locale) . '">'
+            . MarkTabs::render($tabs, MarkTabs::active($tabs, $refusedStage, 'details'), 'Article sections')
             . '<div class="m-filter-bar">'
             . '<button class="m-btn m-btn-primary" type="submit">' . $spinner . 'Save changes</button>'
             . '<a class="m-btn m-btn-ghost" href="' . $backHref . '">Cancel</a>'
             . '</div>'
             . '</form>'
             . ArticlesFormHelper::mediaPickerScript($this->router())
-            . ArticlesFormHelper::formGuardScript();
+            . ArticlesFormHelper::formGuardScript()
+            . MarkTabs::script();
 
         return CardboardLayout::render('Edit: ' . $slug, $content, 'articles', router: $this->router());
     }
@@ -249,21 +285,18 @@ final class ArticlesEditAction
     }
 
     /**
+     * The article's own words: what the piece is called and where it sits.
+     *
      * @param array<string, mixed> $data
      */
-    private function formFields(array $data, string $slug, string $locale): string
+    private function articleFields(array $data, string $slug, string $locale): string
     {
         $val = static fn (string $key): string => is_scalar($data[$key] ?? null) ? (string) $data[$key] : '';
         $e = static fn (string $key, string $default = ''): string => CardboardLayout::e($data[$key] ?? $default);
         $dateDefault = '' !== $val('date') ? $val('date') : date('Y-m-d');
-        $localeInput = '<input type="hidden" name="locale" value="' . $e('locale', $locale) . '">';
         $slugEscaped = CardboardLayout::e($slug);
-        $imagePreviewDisplay = '' !== $val('image') ? '' : 'display:none;';
-        $membersChecked = '1' === $data['members_only'] ? 'checked' : '';
-        $publishedChecked = '1' === ($data['published'] ?? '1') ? 'checked' : '';
 
-        return $localeInput
-            . '<div class="m-card"><div class="m-form">'
+        return '<div class="m-card"><div class="m-form">'
             . '<label for="title">Title *</label>'
             . '<input type="text" id="title" name="title" value="' . $e('title') . '" required autofocus>'
             . '<label for="slug">Slug</label>'
@@ -278,6 +311,21 @@ final class ArticlesEditAction
             . '<textarea id="excerpt" name="excerpt" rows="3">' . $e('excerpt') . '</textarea>'
             . '<label for="author_email">Author</label>'
             . ArticlesFormHelper::authorSelect($val('author_email'), $locale)
+            . '</div></div>';
+    }
+
+    /**
+     * The cover: one path, the picker, and the preview that proves the pick.
+     *
+     * @param array<string, mixed> $data
+     */
+    private function coverFields(array $data): string
+    {
+        $val = static fn (string $key): string => is_scalar($data[$key] ?? null) ? (string) $data[$key] : '';
+        $e = static fn (string $key, string $default = ''): string => CardboardLayout::e($data[$key] ?? $default);
+        $imagePreviewDisplay = '' !== $val('image') ? '' : 'display:none;';
+
+        return '<div class="m-card"><div class="m-form">'
             . '<label for="image">Cover image URL</label>'
             . '<div style="display:flex;gap:8px;align-items:start;">'
             . '<input type="text" id="image" name="image" value="' . $e('image') . '" style="flex:1;">'
@@ -286,11 +334,40 @@ final class ArticlesEditAction
             . '<div id="image-preview" style="margin-top:8px;' . $imagePreviewDisplay . '">'
             . '<img id="image-preview-img" src="' . $e('image') . '" alt="Preview" style="max-width:200px;max-height:120px;border-radius:8px;border:1px solid var(--cba-border);">'
             . '</div>'
+            . '</div></div>';
+    }
+
+    /**
+     * Who may read the piece and where it is translated.
+     *
+     * @param array<string, mixed> $data
+     */
+    private function publishingFields(array $data): string
+    {
+        $e = static fn (string $key, string $default = ''): string => CardboardLayout::e($data[$key] ?? $default);
+        $membersChecked = '1' === ($data['members_only'] ?? '') ? 'checked' : '';
+        $publishedChecked = '1' === ($data['published'] ?? '1') ? 'checked' : '';
+
+        return '<div class="m-card"><div class="m-form">'
             . '<label class="m-check" for="members_only"><input type="checkbox" id="members_only" name="members_only" value="1" ' . $membersChecked . '> Members only</label>'
             . '<label class="m-check" for="published"><input type="checkbox" id="published" name="published" value="1" ' . $publishedChecked . '> Published</label>'
             . '<label for="translation">Translation slug</label>'
             . '<input type="text" id="translation" name="translation" value="' . $e('translation') . '">'
             . '</div></div>';
+    }
+
+    /**
+     * The tab that holds the first field the validator refused.
+     *
+     * @param array<string, string> $data
+     */
+    private function refusedStage(array $data): string
+    {
+        if ('' === $data['title'] || '' === $data['date']) {
+            return 'details';
+        }
+
+        return '' === $data['body'] ? 'content' : 'details';
     }
 
     /**

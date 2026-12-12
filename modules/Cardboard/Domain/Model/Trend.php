@@ -70,14 +70,14 @@ final readonly class Trend
     }
 
     /**
-     * Arrow character: ↑, ↓, or —.
+     * Arrow character: ↑, ↓, or → when the count held still.
      */
     public function arrow(): string
     {
         return match ($this->direction()) {
             'up' => '↑',
             'down' => '↓',
-            default => '—',
+            default => '→',
         };
     }
 

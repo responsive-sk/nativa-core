@@ -7,7 +7,7 @@ namespace Modules\Cardboard\Interfaces\HTTP\Actions;
 use Modules\Cardboard\Interfaces\HTTP\CardboardLayout;
 use Modules\Cardboard\Interfaces\HTTP\CardboardServices;
 use Modules\PageCache\Application\Services\CacheInvalidator;
-use View\ViewRenderer;
+use Modules\Core\Application\Services\View\ViewRenderer;
 use Modules\Core\Infrastructure\Http\Request;
 use Modules\Core\Infrastructure\Http\Response;
 use Modules\Core\Interfaces\HTTP\Attributes\Route;
@@ -198,7 +198,7 @@ final class RolesAction
                 $pdesc = CardboardLayout::e($permission['description']);
                 $checked = in_array((string) $permission['id'], $assigned, true) ? ' checked' : '';
 
-                $checks .= "<label><input type=\"checkbox\" name=\"permissions[]\" value=\"{$pid}\"{$checked}> {$pname} <span class=\"m-muted\">— {$pdesc}</span></label>";
+                $checks .= "<label><input type=\"checkbox\" name=\"permissions[]\" value=\"{$pid}\"{$checked}> {$pname} <span class=\"m-muted\">· {$pdesc}</span></label>";
             }
 
             $sections .= '<h3 class="m-heading m-heading--sm">' . CardboardLayout::e($group) . "</h3><div class=\"cba-checkgrid\">{$checks}</div>";
@@ -207,7 +207,7 @@ final class RolesAction
         $content = ViewRenderer::render('Modules/Cardboard/Interfaces/HTTP/templates/roles-permissions.phtml', ['url' => $this->urlBuilder(), 'csrf' => $csrf, 'groupId' => $groupId, 'sections' => $sections]);
 
         return Response::html(CardboardLayout::render(
-            'Permissions — ' . (string) $role['name'],
+            'Permissions · ' . (string) $role['name'],
             $content,
             'roles',
             router: $this->router(),

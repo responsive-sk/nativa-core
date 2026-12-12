@@ -12,7 +12,7 @@ use Modules\Database\Infrastructure\Persistence\UnitOfWork;
 use RuntimeException;
 
 /**
- * bin/cms settings:profile — apply a committed deployment profile.
+ * bin/nativa settings:profile — apply a committed deployment profile.
  *
  * `build-dist.sh` migrates the artifact and copies no developer state, so a
  * dist leaves the build with the KERNEL defaults (`theme=kernel`,

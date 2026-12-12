@@ -11,8 +11,12 @@ use Modules\Site\Application\SiteCopy;
 use Modules\Site\Interfaces\HTTP\SiteHomepageSurface;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use Shell\HomepageSurfaceRegistry;
-use Themes\AssetManager;
+use Modules\Core\Application\Services\HomepageSurfaceRegistry;
+use Modules\Core\Application\Services\HomepageSectionRegistry;
+use Modules\Core\Application\Services\AssetManager;
+use Modules\Core\Infrastructure\Paths\AppPaths;
+use Modules\Core\Interfaces\HTTP\ThemeResolver;
+use Modules\Tooling\ModuleInstaller;
 
 /**
  * SiteHomepageTest — `/` answers the site's own page, in the visitor's language.
@@ -38,17 +42,20 @@ final class SiteHomepageTest extends TestCase
         }
 
         HomepageSurfaceRegistry::reset();
+        HomepageSectionRegistry::reset();
     }
 
     protected function tearDown(): void
     {
+        self::deleteSectionFixture();
         HomepageSurfaceRegistry::reset();
+        HomepageSectionRegistry::reset();
     }
 
     #[Test]
     public function theLandingIsTheSitesOwnPageAndNotTheThemesPitch(): void
     {
-        $html = $this->page('/');
+        $html = $this->pageWithItsOwnHero('/');
 
         self::assertStringContainsString('Weby a aplikácie', $html, 'The Slovak landing copy must render at `/`.');
         self::assertStringContainsString('id="kontakt"', $html, 'The closing call is the page\'s contact target.');
@@ -62,7 +69,7 @@ final class SiteHomepageTest extends TestCase
         $html = $this->page('/');
 
         self::assertMatchesRegularExpression(
-            '/<title>[^<]* ' . "\u{2014}" . ' weby a aplikácie na mieru<\/title>/',
+            '/<title>[^<]*: weby a aplikácie na mieru<\/title>/',
             $html,
             'The landing title names what the site does, not only the site name.',
         );
@@ -109,6 +116,118 @@ final class SiteHomepageTest extends TestCase
     }
 
     /**
+     * The card is the unit a reader scans, so it says one thing. A second
+     * sentence on a card is a paragraph wearing a card's border, and a card
+     * longer than this is the paragraph it was meant to replace.
+     */
+    #[Test]
+    public function everyCardSaysOneSentence(): void
+    {
+        foreach (['sk_SK', 'en_US'] as $locale) {
+            $copy = SiteCopy::for($locale, 'responsive.sk');
+
+            foreach (['services', 'process', 'audience'] as $section) {
+                $group = $copy[$section] ?? null;
+
+                self::assertIsArray($group, $section . ' has cards in ' . $locale . '.');
+
+                $items = $group['items'] ?? [];
+                self::assertIsArray($items, $section . ' lists its cards in ' . $locale . '.');
+
+                foreach ($items as $item) {
+                    self::assertIsArray($item);
+                    $text = (string) ($item['text'] ?? '');
+
+                    self::assertSame(
+                        1,
+                        preg_match_all('/[.!?](?=\s|$)/', $text),
+                        $locale . '/' . $section . ' card is more than one sentence: ' . $text,
+                    );
+                    self::assertLessThanOrEqual(
+                        110,
+                        mb_strlen($text),
+                        $locale . '/' . $section . ' card is longer than a card: ' . $text,
+                    );
+                }
+            }
+        }
+    }
+
+    /**
+     * The hero is where the page says what the work is, so the boundary has to
+     * be said there. A boundary word in a card below it is not the hero's
+     * claim, which is why the assertion reads the hero paragraph alone.
+     *
+     * The band is rendered with the hero unclaimed: a module that fills it owns
+     * the words in it, and the claim being asserted is the site's own copy.
+     */
+    #[Test]
+    public function theHeroNamesTheBoundary(): void
+    {
+        foreach (['/' => 'hranic', '/en' => 'boundar'] as $path => $needle) {
+            $html = $this->pageWithItsOwnHero($path);
+
+            self::assertSame(
+                1,
+                preg_match('#<p class="site-hero__text">(.*?)</p>#s', $html, $match),
+                'The hero has no text paragraph to read.',
+            );
+            $hero = $match[1] ?? '';
+
+            self::assertStringContainsStringIgnoringCase(
+                $needle,
+                $hero,
+                'The hero does not name the boundary the page sells: ' . $hero,
+            );
+        }
+    }
+
+    /**
+     * The prose rule bans the em dash everywhere, and copy is prose. The title
+     * test reads one place; this one reads every string the landing carries.
+     */
+    #[Test]
+    public function noCopyCarriesAnEmDash(): void
+    {
+        foreach (['sk_SK', 'en_US'] as $locale) {
+            $json = json_encode(SiteCopy::for($locale, 'responsive.sk'), JSON_UNESCAPED_UNICODE);
+
+            self::assertIsString($json);
+            self::assertStringNotContainsString(
+                "\u{2014}",
+                $json,
+                $locale . ' copy carries an em dash, which the prose rule bans.',
+            );
+        }
+    }
+
+    /**
+     * The head is prose too. The title says the site and the work, separated
+     * by a colon, and the glyph that was there before is gone.
+     */
+    #[Test]
+    public function theHeadNamesTheWorkWithoutAnEmDash(): void
+    {
+        foreach (['/' => 'weby a aplikácie na mieru', '/en' => 'websites and web applications'] as $path => $work) {
+            $html = $this->page($path);
+
+            self::assertSame(1, preg_match('#<title>(.*?)</title>#s', $html, $match));
+            $title = $match[1] ?? '';
+
+            self::assertStringContainsString(
+                ': ' . $work,
+                $title,
+                'The title is the site name, a colon and the work in the visitor\'s language: ' . $title,
+            );
+            self::assertStringNotContainsString(
+                "\u{2014}",
+                $title,
+                'The title is prose, and the prose rule bans the em dash.',
+            );
+        }
+    }
+
+    /**
      * The stack answers "what would you build this in", so it has to nest:
      * backend in PHP, with Nativa or Laravel under that language. A visitor who
      * reads a flat row of chips learns the vocabulary and not the pairing.
@@ -125,7 +244,7 @@ final class SiteHomepageTest extends TestCase
         );
         self::assertStringContainsString('<h3 class="site-stack__group-title">Frontend</h3>', $html);
 
-        $php = self::stackLine($html, 'PHP 8.5');
+        $php = self::stackLine($html, 'PHP');
         foreach (['Nativa', 'Laravel', 'Symfony', 'Nette'] as $tool) {
             self::assertStringContainsString($tool, $php, $tool . ' is a PHP framework and belongs under PHP.');
         }
@@ -163,7 +282,7 @@ final class SiteHomepageTest extends TestCase
             'Nativa has twelve posts behind it; the name should reach them.',
         );
         self::assertStringContainsString(
-            'href="/blog/tags/php">PHP 8.5</a>',
+            'href="/blog/tags/php">PHP</a>',
             $html,
             'PHP is the language those posts are written in, so it links too.',
         );
@@ -204,6 +323,75 @@ final class SiteHomepageTest extends TestCase
             $html,
             'The English blog has no posts, so tagging nothing is the honest answer.',
         );
+    }
+
+    /**
+     * An edge is a boundary between two parts the copy already names. If a
+     * group is renamed in one locale and the edge is not, the figure would
+     * skip it in silence; this test fails instead.
+     */
+    #[Test]
+    public function everyEdgeNamesAGroup(): void
+    {
+        foreach (['sk_SK', 'en_US'] as $locale) {
+            $copy = SiteCopy::for($locale, 'responsive.sk');
+            $stack = $copy['stack'] ?? null;
+
+            self::assertIsArray($stack);
+
+            $groups = $stack['groups'] ?? [];
+            self::assertIsArray($groups);
+            $titles = [];
+
+            foreach ($groups as $group) {
+                self::assertIsArray($group);
+                $titles[(string) ($group['title'] ?? '')] = true;
+            }
+
+            $edges = $stack['edges'] ?? [];
+            self::assertIsArray($edges);
+            self::assertNotSame([], $edges, 'The copy names at least one boundary in ' . $locale . '.');
+
+            foreach ($edges as $edge) {
+                self::assertIsArray($edge);
+
+                foreach (['from', 'to'] as $side) {
+                    $title = (string) ($edge[$side] ?? '');
+
+                    self::assertArrayHasKey(
+                        $title,
+                        $titles,
+                        $locale . ' edge names a part the copy does not have: ' . $title,
+                    );
+                }
+            }
+        }
+    }
+
+    /**
+     * The boundary is in the band and in the picture, from one copy array. The
+     * band is asserted first, so a run without the build still proves the
+     * claim the figure would otherwise carry alone.
+     */
+    #[Test]
+    public function theStackEdgesAreDrawnFromTheCopy(): void
+    {
+        $cases = [
+            '/' => ['Rozhrania', 'kontrakt'],
+            '/en' => ['Interfaces', 'contract'],
+        ];
+
+        foreach ($cases as $path => [$to, $label]) {
+            $html = $this->page($path);
+
+            self::assertMatchesRegularExpression(
+                '#<ul class="site-stack__edges">.*?<span class="site-stack__edge-from">Frontend</span>.*?'
+                . '<span class="site-stack__edge-to">' . preg_quote($to, '#') . '</span>.*?'
+                . '<span class="site-stack__edge-label">' . preg_quote($label, '#') . '</span>#s',
+                $html,
+                'The band must carry the boundary the copy names in ' . $path . '.',
+            );
+        }
     }
 
     /**
@@ -258,6 +446,9 @@ final class SiteHomepageTest extends TestCase
      * canonical and og:url as `/`, so the English page told a crawler it WAS the
      * Slovak one — and a canonical that contradicts `hreflang` wins, taking the
      * English home out of the index while every gate stayed green.
+     *
+     * The title this reads is the hero's, so the band is rendered with the hero
+     * unclaimed: a section that fills it carries its own language.
      */
     #[Test]
     public function theCanonicalIsTheLanguagesOwnUrlAndNotTheDefaultOne(): void
@@ -281,7 +472,7 @@ final class SiteHomepageTest extends TestCase
     #[Test]
     public function theEnglishRootRendersTheEnglishCopy(): void
     {
-        $html = $this->page('/en');
+        $html = $this->pageWithItsOwnHero('/en');
 
         self::assertStringContainsString('Websites and apps', $html, '`/en` must answer English copy.');
         self::assertStringNotContainsString('Weby a aplikácie', $html, '`/en` must not answer the Slovak group.');
@@ -357,6 +548,7 @@ final class SiteHomepageTest extends TestCase
         // published number.
         $slovak = $this->page('/');
         $this->requireBuiltTheme($slovak);
+        $this->requireDeploymentTheme($slovak);
 
         $english = $this->page('/en');
 
@@ -371,6 +563,33 @@ final class SiteHomepageTest extends TestCase
     }
 
     /**
+     * The landing is rendered inside whatever column the active theme gives
+     * `<main>`, and this sheet used to size its bands with `90vw`.
+     *
+     * Measured on the Iskra landing at 1440px before this rule: the widest
+     * band was 1296px inside a 1088px column, so the page grew a horizontal
+     * scrollbar and every band ran into the window edge. A band fills its
+     * column and never more; where the page is the whole window, `90vw` stays
+     * the smaller number and the layout does not change.
+     */
+    #[Test]
+    public function theLandingBandsFitTheColumnThatRendersThem(): void
+    {
+        $html = $this->page('/');
+
+        self::assertStringContainsString(
+            'width:min(90vw,100%)',
+            $html,
+            'A band wider than its column widens the page.',
+        );
+        self::assertStringNotContainsString(
+            'width:90vw',
+            $html,
+            'A bare 90vw ignores the column the theme renders the landing in.',
+        );
+    }
+
+    /**
      * The hero carries the reference's orb, and the orb is COMPLETE in the
      * markup: the theme's script only takes the dot field over to move it, so
      * the stylesheet has to be the one that draws the field the deferred
@@ -380,7 +599,9 @@ final class SiteHomepageTest extends TestCase
     #[Test]
     public function theHeroCarriesTheOrbAsDecorationOnly(): void
     {
-        $html = $this->page('/');
+        // The orb belongs to the site's own band, so the fixture keeps a
+        // published deck from replacing the band this test reads.
+        $html = $this->pageWithItsOwnHero('/');
 
         self::assertStringContainsString(
             '<div class="site-orb" data-orb aria-hidden="true">',
@@ -396,7 +617,13 @@ final class SiteHomepageTest extends TestCase
             'The site mark belongs inside the orb, inlined from the favicon.',
         );
         self::assertStringNotContainsString('site-orb"><img', $html);
-        self::assertStringContainsString('.site-orb{position:relative', $html, 'The orb needs its own box to size the rings.');
+        // The build reorders declarations and drops the spaces, so the rule is
+        // read, not its authored byte order.
+        self::assertMatchesRegularExpression(
+            '#\.site-orb\{[^}]*position:relative#',
+            $html,
+            'The orb needs its own box to size the rings.',
+        );
         // The field is a real child of the orb, so the stylesheet can draw it
         // before the script runs. `:empty` cannot: the orb always carries the
         // mark and the disc, so a rule that waits for it to be empty is dead.
@@ -428,6 +655,7 @@ final class SiteHomepageTest extends TestCase
     {
         $html = $this->page('/');
         $this->requireBuiltTheme($html);
+        $this->requireDeploymentTheme($html);
 
         self::assertStringContainsString('class="site-diagram"', $html, 'The stack section carries a picture of the tree.');
         // The attribute is escaped in the document: `"` reaches the browser as
@@ -457,6 +685,130 @@ final class SiteHomepageTest extends TestCase
             'The diagram chunk must be imported on demand, not loaded with the page.',
         );
         self::assertDoesNotMatchRegularExpression('#<script[^>]+src="[^"]*diagram-#', $html);
+
+        // The boundary is dotted, not solid: the tree edge is nesting and the
+        // dotted edge is the cut. The attribute escapes `>` as `&gt;`.
+        self::assertStringContainsString(
+            'g1 -.-&gt;|kontrakt| g2',
+            $html,
+            'The figure must draw the boundary between Frontend and Rozhrania as a dotted arrow.',
+        );
+    }
+
+    /**
+     * The landing's hero belongs to the site until a module fills the band.
+     *
+     * The fixture claims `hero` at a priority below any installed section and
+     * returns an empty string, so the fallback is asserted without depending
+     * on the dev database: an empty answer must leave the site's own band.
+     */
+    #[Test]
+    public function theLandingHeroFallsBackToItsOwn(): void
+    {
+        try {
+            self::installHeroSection('TempSectionHeroSection', "");
+            HomepageSectionRegistry::reset();
+
+            $html = $this->page('/');
+        } finally {
+            self::deleteSectionFixture();
+            HomepageSectionRegistry::reset();
+        }
+
+        self::assertStringContainsString(
+            '<p class="site-hero__text">Staviame weby',
+            $html,
+            'An empty section answer must leave the site\'s own hero in place.',
+        );
+        self::assertStringContainsString('Každý fakt má jedného vlastníka', $html);
+    }
+
+    /**
+     * A broken section is a decoration that failed, not a page that fails.
+     * The throw is logged and the site's hero renders; a 500 here would make
+     * one module's bug the front door's outage.
+     */
+    #[Test]
+    public function aThrowingSectionDoesNotTakeTheLandingDown(): void
+    {
+        $log = (string) tempnam(sys_get_temp_dir(), 'homepage-section-');
+        // Routing `error_log()` to a probe file is the only way to assert what
+        // the section wrote; the previous value is restored in the finally.
+        // @mago-expect lint:no-ini-set
+        $previous = ini_set('error_log', $log);
+        $html = '';
+
+        try {
+            // A distinct class name: the fallback test already loaded the
+            // empty fixture in this process, and a rewritten file would not
+            // replace a class PHP has declared.
+            self::installHeroSection('TempSectionThrowingSection', '', throws: true);
+            HomepageSectionRegistry::reset();
+
+            $html = $this->page('/');
+        } finally {
+            // @mago-expect lint:no-ini-set
+            ini_set('error_log', (string) $previous);
+            self::deleteSectionFixture();
+            HomepageSectionRegistry::reset();
+        }
+
+        self::assertStringContainsString('Každý fakt má jedného vlastníka', $html, 'The site hero must render when the section throws.');
+        self::assertStringContainsString(
+            '[site] homepage section skipped',
+            (string) file_get_contents($log),
+            'A skipped section has to leave a line in the log.',
+        );
+        @unlink($log);
+    }
+
+    /**
+     * A fixture section in an installed slice, deleted again by the test. The
+     * class name ends in `Section`, the namespace is under `src/Modules`, and
+     * the attribute is what makes the registry look at it.
+     */
+    private static function installHeroSection(string $class, string $html, bool $throws = false): void
+    {
+        $dir = APP_BASE_PATH . '/src/Modules/TempSection/Interfaces/HTTP';
+
+        if (!is_dir($dir) && !mkdir($dir, 0o775, true) && !is_dir($dir)) {
+            throw new \RuntimeException('Cannot create the hero-section fixture dir: ' . $dir);
+        }
+
+        $body = $throws
+            ? "        throw new \\RuntimeException('fixture section failed');"
+            : '        return ' . var_export($html, true) . ';';
+
+        file_put_contents($dir . '/' . $class . '.php', <<<PHP
+            <?php
+
+            declare(strict_types = 1);
+
+            namespace Modules\\TempSection\\Interfaces\\HTTP;
+
+            use Modules\\Core\\Domain\\Contracts\\HomepageSection;
+            use Modules\\Core\\Infrastructure\\Attributes\\AsHomepageSection;
+            use Modules\\Core\\Interfaces\\HTTP\\PageContext;
+
+            #[AsHomepageSection(name: 'hero', priority: -100)]
+            final class {$class} implements HomepageSection
+            {
+                public function render(PageContext \$context): ?string
+                {
+            {$body}
+                }
+            }
+
+            PHP);
+    }
+
+    private static function deleteSectionFixture(): void
+    {
+        $dir = APP_BASE_PATH . '/src/Modules/TempSection';
+
+        if (is_dir($dir)) {
+            ModuleInstaller::deleteTree($dir);
+        }
     }
 
     /**
@@ -491,6 +843,30 @@ final class SiteHomepageTest extends TestCase
         return $match[1] ?? '';
     }
 
+    /**
+     * The landing with the site's own band, whatever a module claims.
+     *
+     * `HomepageSectionRegistry` lets an installed module fill the `hero` band,
+     * and Presentations does when a deck is published. That is the design: the
+     * site's hero is the floor under it. A test about the site's own copy has to
+     * read that floor, and the fixture at priority -100 answers an empty string,
+     * which is the one answer that leaves the floor in place. Without it the
+     * suite would read whichever module the local database has a deck for and
+     * pass or fail on operator state.
+     */
+    private function pageWithItsOwnHero(string $path): string
+    {
+        try {
+            self::installHeroSection('TempSectionQuietHeroSection', '');
+            HomepageSectionRegistry::reset();
+
+            return $this->page($path);
+        } finally {
+            self::deleteSectionFixture();
+            HomepageSectionRegistry::reset();
+        }
+    }
+
     private function page(string $path): string
     {
         $kernel = new Kernel(new Router([APP_BASE_PATH . '/src/Modules']));
@@ -510,6 +886,33 @@ final class SiteHomepageTest extends TestCase
      * the bundle. The name is read from the markup, so the test neither spells
      * a theme nor depends on a theme module.
      */
+    /**
+     * The theme the published numbers were measured on.
+     *
+     * `config/deploy.php` names the theme this site is deployed with, and the
+     * request count and the diagram are facts about THAT page: an operator who
+     * selects another theme in `/mark` is running a different landing, whose
+     * numbers nobody has published. Skipping names both, so the claim is
+     * neither silently falsified nor silently held against a theme it does not
+     * describe; a deployment that changes theme re-measures before it changes
+     * the sentence.
+     */
+    private function requireDeploymentTheme(string $html): void
+    {
+        $profile = require AppPaths::instance()->config('deploy.php');
+        $key = ThemeResolver::THEME_SETTING;
+        $expected = \is_array($profile) && \is_string($profile[$key] ?? null) ? $profile[$key] : '';
+        $active = 1 === preg_match('#/dist/([a-z0-9_-]+)/assets/#i', $html, $match) ? $match[1] : '';
+
+        if ('' !== $expected && $active !== $expected) {
+            $this->markTestSkipped(sprintf(
+                'The measured landing claims describe the deployment theme `%s` from config/deploy.php; this run renders `%s`.',
+                $expected,
+                '' === $active ? 'a theme without a bundle' : $active,
+            ));
+        }
+    }
+
     private function requireBuiltTheme(string $html): void
     {
         $theme = 1 === preg_match('#/dist/([a-z0-9_-]+)/assets/#i', $html, $match) ? $match[1] : '';

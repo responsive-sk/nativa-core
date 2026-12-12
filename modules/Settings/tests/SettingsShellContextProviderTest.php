@@ -4,11 +4,11 @@ declare(strict_types = 1);
 
 namespace Modules\Settings\Tests;
 
-use Shell\ShellContextProviderRegistry;
-use Shell\ShellNavItem;
-use Themes\FrontendLayout;
-use Themes\ThemeRegistry;
-use Themes\ThemeResolver;
+use Modules\Core\Application\Services\ShellContextProviderRegistry;
+use Modules\Core\Domain\ShellNavItem;
+use Modules\Core\Interfaces\HTTP\FrontendLayout;
+use Modules\Core\Interfaces\HTTP\ThemeRegistry;
+use Modules\Core\Interfaces\HTTP\ThemeResolver;
 use Modules\Database\Contracts\ConnectionInterface;
 use Modules\Database\Infrastructure\Persistence\DatabaseConnectionManager;
 use Modules\Settings\Infrastructure\Persistence\Migrations\SettingsDatabaseMigrator;
@@ -121,7 +121,7 @@ final class SettingsShellContextProviderTest extends TestCase
         $items = (new SettingsShellContextProvider())->navigation('header', '/');
 
         $this->assertSame(
-            ['Home', 'Articles'],
+            ['Domov', 'Články'],
             self::labels($items),
             'The header slot must answer the seeded menu minus what a guest may not see.',
         );
@@ -139,8 +139,8 @@ final class SettingsShellContextProviderTest extends TestCase
     {
         $byLabel = self::byLabel((new SettingsShellContextProvider())->navigation('header', '/blog/nativa-php-core'));
 
-        $this->assertTrue($byLabel['Articles']->active, 'An article is under /blog, so Articles is current.');
-        $this->assertFalse($byLabel['Home']->active, 'A prefix match must not light up the root item.');
+        $this->assertTrue($byLabel['Články']->active, 'An article is under /blog, so Články is current.');
+        $this->assertFalse($byLabel['Domov']->active, 'A prefix match must not light up the root item.');
     }
 
     #[Test]
@@ -155,6 +155,26 @@ final class SettingsShellContextProviderTest extends TestCase
         );
 
         $this->assertSame([], $provider->navigation('sidebar', '/'), 'A slot with no rows is the port\'s no-menu answer.');
+    }
+
+    /**
+     * A site that ships its own menu keeps exactly that menu. The default seed
+     * is for an empty table; the per-row probe it replaced added `Články` and
+     * `Mark` to the ohniva-show menu on the first request after its import.
+     */
+    #[Test]
+    public function anExistingMenuIsNotMixedWithTheDefaultSeed(): void
+    {
+        $this->pdo->exec('DELETE FROM menu_items');
+        $this->insertMenuItem('Info', '/info', 'header', 10);
+
+        (new SettingsDatabaseMigrator($this->pdo))->run($this->quietOutput());
+
+        self::assertSame(
+            ['/info'],
+            $this->seededPublicHrefs(),
+            'The migrator appended a default link to a menu the site owns.',
+        );
     }
 
     /**
@@ -214,6 +234,22 @@ final class SettingsShellContextProviderTest extends TestCase
         } finally {
             $this->signOut();
         }
+    }
+
+    #[Test]
+    public function aFourLevelMenuIsTrimmedToThreeLevels(): void
+    {
+        $this->insertMenuItem('LevelOne', '/level-one', 'header', 40);
+        $this->insertMenuItem('LevelTwo', '/level-one/two', 'header', 10, 'LevelOne');
+        $this->insertMenuItem('LevelThree', '/level-one/two/three', 'header', 10, 'LevelTwo');
+        $this->insertMenuItem('LevelFour', '/level-one/two/three/four', 'header', 10, 'LevelThree');
+
+        $byLabel = self::byLabel((new SettingsShellContextProvider())->navigation('header', '/'));
+
+        $this->assertArrayHasKey('LevelOne', $byLabel);
+        $three = $byLabel['LevelOne']->children[0]->children[0];
+        $this->assertSame('LevelThree', $three->label);
+        $this->assertSame([], $three->children, 'The public menu caps at three levels; the fourth must not render.');
     }
 
     #[Test]

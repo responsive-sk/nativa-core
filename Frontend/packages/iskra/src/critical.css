@@ -1,0 +1,14 @@
+/*
+ * critical.css: the theme's complete stylesheet, compiled.
+ *
+ * The four files belong to the module and are imported by relative path,
+ * never copied: `IskraTheme::criticalCss()` lists the same four in the same
+ * order, so the built chunk and the fallback a tree without a build inlines
+ * stay one fact with one owner. Vite minifies the result, the factory's
+ * plugin strips `@layer` (the Chrome 70 baseline drops those blocks whole),
+ * and the file lands beside `critical.ts` in the same manifest row.
+ */
+@import '../../../../modules/Themes/Iskra/assets/critical/iskra.css';
+@import '../../../../modules/Themes/Iskra/assets/critical/iskra-form.css';
+@import '../../../../modules/Themes/Iskra/assets/critical/iskra-comments.css';
+@import '../../../../modules/Themes/Iskra/assets/critical/iskra-questions.css';

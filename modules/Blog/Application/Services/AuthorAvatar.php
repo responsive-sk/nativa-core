@@ -4,9 +4,9 @@ declare(strict_types = 1);
 
 namespace Modules\Blog\Application\Services;
 
-use Modules\Markdown\Application\Services\MarkdownRenderer;
+use Modules\Core\Domain\Slug;
 use Modules\Uploads\Infrastructure\Storage\LocalStorageProvider;
-use Themes\FrontendLayout;
+use Modules\Core\Interfaces\HTTP\FrontendLayout;
 
 /**
  * AuthorAvatar — renders the author's avatar + linked name on article lines
@@ -47,7 +47,7 @@ final readonly class AuthorAvatar
             return FrontendLayout::e($fallback);
         }
 
-        return '<a class="st-author-link" href="/authors/' . FrontendLayout::e(MarkdownRenderer::slugify($profile['name'])) . '">'
+        return '<a class="st-author-link" href="/authors/' . Slug::segment($profile['name']) . '">'
             . $this->img($profile['avatar'], $profile['name'], $size)
             . ' · '
             . FrontendLayout::e($profile['name'])

@@ -14,7 +14,7 @@ use Modules\Queue\Interfaces\HTTP\QueueServices;
  * nothing to deliver. The cover is that job: rendering an SVG (and optionally a
  * raster variant) from an article's title, slug and code evidence is slow,
  * purely derived work that nothing in a request should wait for — and it was
- * already runnable only by hand, through `bin/cms generate-images`.
+ * already runnable only by hand, through `bin/nativa generate-images`.
  *
  * WHY THIS TRIGGER, MEASURED (Boot 32, task 4.1):
  *

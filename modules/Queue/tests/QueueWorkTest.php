@@ -26,7 +26,7 @@ use Tests\Support\SqliteDatabase;
  * This is the trigger for deployments with no cron, so it has three properties
  * worth pinning, and none of them is "the page renders":
  *
- *  - the batch runs the SAME seam `bin/cms queue:work` drives
+ *  - the batch runs the SAME seam `bin/nativa queue:work` drives
  *    (`QueueServices::work()`), so the button cannot drift from the worker;
  *  - the result travels back as numbers, because that is what the list page
  *    reports and what an operator acts on;

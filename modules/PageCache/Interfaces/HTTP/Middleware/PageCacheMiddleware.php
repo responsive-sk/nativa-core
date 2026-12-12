@@ -33,9 +33,10 @@ use Modules\PageCache\Application\Services\PageCacheService;
  *    runs OUTSIDE this middleware (it is auto-discovered, this one is wired into
  *    the pipeline) and substitutes a fresh nonce on the way out, so a served
  *    entry is never pinned to the nonce of the response that produced it.
- *  - Staleness is bounded by the entry TTL (300 s) and by `CacheInvalidator`,
- *    which the content actions call on every write — the reason a 5-minute
- *    window does not turn into a 5-minute lie after an edit.
+ *  - Staleness is bounded by the entry TTL (300 s by default, a deployment
+ *    can choose a bounded value through `PAGE_CACHE_TTL`) and by
+ *    `CacheInvalidator`, which the content actions call on every write, so
+ *    the configured window does not turn into a stale page after an edit.
  *
  * A fourth rule is not visible here because it is inside `isCacheable()`: a
  * body that printed the visitor's CSRF token is never stored. A form's token is

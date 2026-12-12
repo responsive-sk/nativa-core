@@ -197,7 +197,7 @@ jobs:
       # settings` before it reaches a single assertion. The kernel-only job
       # above needs no such step because its module tests skip there.
       - name: Create the schema the catalogue declares
-        run: php bin/cms migrate
+        run: php bin/nativa migrate
 
       - name: Run the suite with the catalogue installed
         run: make test

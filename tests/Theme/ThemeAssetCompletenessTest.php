@@ -5,9 +5,9 @@ declare(strict_types = 1);
 namespace Tests\Theme;
 
 use Modules\Core\Infrastructure\Paths\AppPaths;
+use Modules\Core\Interfaces\HTTP\ThemeRegistry;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use Themes\ThemeRegistry;
 
 /**
  * ThemeAssetCompletenessTest — every theme has the assets it claims, and
@@ -47,6 +47,8 @@ final class ThemeAssetCompletenessTest extends TestCase
     private const array WITHOUT_HIGHLIGHT = [
         'kernel' => 'no JS by design: one hand-written CSS file, no build (KernelThemeTest pins it)',
         'nativa' => 'the house theme bundles one behaviour (the TOC scrollspy) and imports no highlighter, so code blocks render in one colour',
+        'ohniva' => 'the client theme ships the template shiv and slide rotation as an inline script and no syntax highlighter, so code blocks render in one colour',
+        'iskra' => 'the Svelte theme mounts one behaviour over the server-rendered FAQ and ships no highlighter, so code blocks render in one colour',
     ];
 
     #[Test]

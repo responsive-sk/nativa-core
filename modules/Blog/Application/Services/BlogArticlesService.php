@@ -11,7 +11,7 @@ use Modules\Core\Infrastructure\Http\Request;
 use Modules\Core\Infrastructure\Paths\AppPaths;
 use Modules\Uploads\Infrastructure\Storage\LocalStorageProvider;
 use Modules\ContentLocale\Interfaces\HTTP\ContentLocaleServices;
-use Themes\FrontendLayout;
+use Modules\Core\Interfaces\HTTP\FrontendLayout;
 
 /**
  * BlogArticlesService — discovers articles from storage/blog (plain .md files
@@ -365,7 +365,7 @@ final class BlogArticlesService
         if ([] !== $article->tags) {
             $chips = [];
             foreach ($article->tags as $tag) {
-                $tagHref = '/blog/tags/' . urlencode(strtolower($tag));
+                $tagHref = TaxonomyUrl::tag($tag);
                 $chips[] = '<a class="st-article__tag" href="' . FrontendLayout::e($tagHref) . '">' . FrontendLayout::e($tag) . '</a>';
             }
             $tagChips = '<p class="st-blog-index__tags">' . implode('', $chips) . '</p>';

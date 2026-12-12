@@ -1,0 +1,1244 @@
+/*
+ * ohniva.css > the template's look for every modern browser.
+ *
+ * The reference is the live ohniva-show.sk page measured on 2026-11-27 and
+ * 2026-11-28: a 920 px stage, a fixed fire backdrop, textured blue-grey
+ * panels, the production rail, four order banners, an eight-photo gallery,
+ * Lato body copy and Latin Modern display type.
+ *
+ * This sheet is not written for IE6. Those rules live in ohniva-ie6.css,
+ * scoped under .oh-ie6, the class the init script sets when it recognises
+ * IE6. The modern sheet keeps the shadows, gradients and rounded corners the
+ * template had.
+ */
+
+@font-face {
+    font-family: "latolight";
+    font-display: swap;
+    src: url("/themes/ohniva/fonts/lato-light-responsive.eot");
+    src: local("Lato Light"),
+        url("/themes/ohniva/fonts/lato-light-responsive.woff2") format("woff2"),
+        url("/themes/ohniva/fonts/lato-light-responsive.woff") format("woff"),
+        url("/themes/ohniva/fonts/lato-light-responsive.ttf") format("truetype"),
+        url("/themes/ohniva/fonts/lato-light-responsive.eot?#iefix") format("embedded-opentype");
+}
+
+@font-face {
+    font-family: "latobold";
+    font-display: swap;
+    src: url("/themes/ohniva/fonts/lato-bold-responsive.eot");
+    src: local("Lato Bold"),
+        url("/themes/ohniva/fonts/lato-bold-responsive.woff2") format("woff2"),
+        url("/themes/ohniva/fonts/lato-bold-responsive.woff") format("woff"),
+        url("/themes/ohniva/fonts/lato-bold-responsive.ttf") format("truetype"),
+        url("/themes/ohniva/fonts/lato-bold-responsive.eot?#iefix") format("embedded-opentype");
+}
+
+@font-face {
+    font-family: "latin_modern_roman_dunhil10Rg";
+    font-display: swap;
+    src: url("/themes/ohniva/fonts/lmromandunh10-regular-resp.eot");
+    src: local("Latin Modern Roman Dunhill"),
+        url("/themes/ohniva/fonts/lmromandunh10-regular-resp.woff2") format("woff2"),
+        url("/themes/ohniva/fonts/lmromandunh10-regular-resp.woff") format("woff"),
+        url("/themes/ohniva/fonts/lmromandunh10-regular-resp.ttf") format("truetype"),
+        url("/themes/ohniva/fonts/lmromandunh10-regular-resp.eot?#iefix") format("embedded-opentype");
+}
+
+@font-face {
+    font-family: "engebrechtreregular";
+    font-display: swap;
+    src: url("/themes/ohniva/fonts/engebrechtre.eot");
+    src: local("Engebrechtre"),
+        url("/themes/ohniva/fonts/engebrechtre.woff2") format("woff2"),
+        url("/themes/ohniva/fonts/engebrechtre.woff") format("woff"),
+        url("/themes/ohniva/fonts/engebrechtre.ttf") format("truetype"),
+        url("/themes/ohniva/fonts/engebrechtre.eot?#iefix") format("embedded-opentype");
+}
+
+/* The three names a module surface reads, mapped to the faces the blocks above
+   load: Lato for copy, Latin Modern Dunhill for display, the system mono. */
+:root {
+    --theme-font-title: "latin_modern_roman_dunhil10Rg", Georgia, "Times New Roman", Times, serif;
+    --theme-font-body: "latolight", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --theme-font-mono: Menlo, Monaco, "Courier New", monospace;
+    /* The shell offset a band cancels. The header sits in the flow, so a band
+       that cancelled it would cover a bar that never floats. */
+    --theme-header-height: 0px;
+    --theme-page-inset: 0px;
+}
+
+html {
+    background: #000;
+}
+
+body {
+    margin: 0;
+    padding: 0;
+    background: #000 url("/themes/ohniva/pattern.gif") repeat;
+    color: #c9d2d6;
+    font-family: "latolight", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 17px;
+    line-height: 1.55;
+}
+
+a {
+    color: #74c2e1;
+    text-decoration: none;
+    transition: color .31s, text-shadow .31s;
+}
+
+a:hover {
+    color: #d9ecee;
+    text-decoration: none;
+    text-shadow: 1px 0 0 #300;
+}
+
+img {
+    border: 0;
+}
+
+.oh-stage p img,
+.oh-article__body img {
+    display: block;
+    width: 570px;
+    height: auto;
+    margin: 0 0 18px 0;
+}
+
+h1, h2, h3, h4, h5, h6 {
+    margin: 0 0 14px 0;
+    font-family: "latin_modern_roman_dunhil10Rg", Georgia, "Times New Roman", Times, serif;
+    font-weight: normal;
+    color: #f4f1e8;
+    line-height: 1.15;
+}
+
+h1 {
+    font-size: 40px;
+}
+
+h2 {
+    font-size: 30px;
+}
+
+h3 {
+    font-family: "latolight", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 24px;
+    color: #c6a460;
+    letter-spacing: 1.3px;
+    text-shadow: 1px 0 0 #300;
+}
+
+h4 {
+    font-family: "latolight", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 19px;
+    color: #e7cc7e;
+}
+
+p {
+    margin: 0 0 16px 0;
+}
+
+ul, ol {
+    margin: 0 0 16px 24px;
+    padding: 0;
+}
+
+li {
+    margin: 0 0 6px 0;
+}
+
+blockquote {
+    margin: 0 0 16px 0;
+    padding: 2px 0 2px 18px;
+    border-left: 3px solid #4f82b4;
+    color: #d9ecee;
+}
+
+code, pre {
+    font-family: Menlo, Monaco, "Courier New", monospace;
+    font-size: 14px;
+    color: #e7cc7e;
+}
+
+pre {
+    padding: 14px;
+    background: #171b1e;
+    border: 1px solid #394247;
+    overflow: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0 0 18px 0;
+}
+
+th, td {
+    padding: 8px 10px;
+    border: 1px solid #394247;
+    text-align: left;
+}
+
+th {
+    color: #e7cc7e;
+    background: #2a3034;
+}
+
+hr {
+    height: 1px;
+    margin: 24px 0;
+    border: 0;
+    background: #394247;
+}
+
+input, textarea, select {
+    padding: 8px;
+    border: 1px solid #5a6a73;
+    border-radius: 3px;
+    background: #171b1e;
+    color: #f4f1e8;
+    font-family: "latolight", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 15px;
+}
+
+textarea {
+    width: 96%;
+    height: 140px;
+}
+
+label {
+    color: #e7cc7e;
+}
+
+button, .oh-button {
+    padding: 9px 18px;
+    border: 1px solid #208bbe;
+    border-radius: 3px;
+    background: #42acdf;
+    background: linear-gradient(#42acdf, #2295cc);
+    box-shadow: 0 0 5px rgba(0, 0, 0, .2);
+    color: #fff;
+    font-family: "latobold", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 15px;
+    text-shadow: 0 1px #1b75a0;
+    cursor: pointer;
+}
+
+button:hover, .oh-button:hover {
+    background: #2295cc;
+    color: #fff;
+    text-decoration: none;
+}
+
+.oh-skip {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+}
+
+.oh-backdrop {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    overflow: hidden;
+    z-index: 0;
+}
+
+.oh-slide {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    opacity: 0;
+    transition: opacity 1.2s ease;
+}
+
+.oh-slide--active {
+    opacity: 1;
+}
+
+.oh-backdrop__veil {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(0, 0, 0, .28);
+    background-image:
+        repeating-linear-gradient(0deg, rgba(255, 255, 255, .05) 0, rgba(255, 255, 255, .05) 1px, transparent 1px, transparent 24px),
+        repeating-linear-gradient(90deg, rgba(255, 255, 255, .05) 0, rgba(255, 255, 255, .05) 1px, transparent 1px, transparent 24px),
+        url("data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.12'/%3E%3C/svg%3E"),
+        radial-gradient(46vw 34vw at 8% 22%, rgba(34, 149, 204, .26), transparent 65%),
+        radial-gradient(32vw 28vw at 78% 8%, rgba(231, 204, 126, .18), transparent 70%),
+        radial-gradient(52vw 40vw at 88% 72%, rgba(255, 127, 0, .16), transparent 68%),
+        radial-gradient(30vw 38vw at 34% 92%, rgba(66, 172, 223, .22), transparent 70%),
+        linear-gradient(rgba(0, 0, 0, .55), rgba(0, 0, 0, 0) 240px);
+}
+
+.oh-header {
+    position: relative;
+    float: none;
+    width: 100%;
+    z-index: 2;
+}
+
+.oh-header__inner {
+    width: 920px;
+    margin: 0 auto;
+}
+
+.oh-brand {
+    float: left;
+    display: inline;
+    width: 125px;
+    height: 125px;
+}
+
+.oh-brand__logo {
+    display: block;
+    float: none;
+    width: 125px;
+    height: 125px;
+}
+
+.oh-nav__menu {
+    display: none;
+}
+
+.oh-nav__menu-close {
+    display: none;
+}
+
+.oh-nav {
+    float: right;
+    width: auto;
+    padding: 44px 0 0 0;
+}
+
+.oh-nav__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.oh-nav__item {
+    float: left;
+    display: inline;
+    margin: 0 0 0 16px;
+}
+
+.oh-nav__link {
+    display: block;
+    padding: 4px 0;
+    font-family: "latin_modern_roman_dunhil10Rg", Georgia, "Times New Roman", Times, serif;
+    font-size: 25px;
+    color: #fcedc0;
+}
+
+.oh-nav__link:hover {
+    color: #d9ecee;
+    text-decoration: none;
+    text-shadow: 1px 0 0 #300;
+}
+
+.oh-nav__item--current .oh-nav__link,
+.oh-nav__item--child-current > .oh-nav__link {
+    color: #e7cc7e;
+    text-shadow: 0 0 15px #b7fbff;
+}
+
+.oh-nav__item--has-children {
+    position: relative;
+}
+
+.oh-nav__toggle {
+    display: none;
+}
+
+.oh-nav__sub {
+    position: absolute;
+    left: 0;
+    top: 100%;
+    z-index: 40;
+    min-width: 190px;
+    margin: 0;
+    padding: 6px 0;
+    list-style: none;
+    background: #100c08;
+    border: 1px solid #c6a460;
+    display: none;
+    /* Twenty-four programme links are taller than a laptop viewport.
+       The panel scrolls instead of running off the screen, and the
+       pointer stays inside the parent item while it scrolls. */
+    max-height: calc(100vh - 96px);
+    overflow-y: auto;
+}
+
+.oh-nav__item--has-children:hover > .oh-nav__sub,
+.oh-nav__item--has-children:focus-within > .oh-nav__sub {
+    display: block;
+}
+
+.oh-nav__sub .oh-nav__item {
+    float: none;
+    display: block;
+    margin: 0;
+}
+
+.oh-nav__sub .oh-nav__link {
+    padding: 4px 12px;
+    font-size: 19px;
+    white-space: nowrap;
+}
+
+.oh-nav__sub .oh-nav__sub {
+    top: 0;
+    left: 100%;
+}
+
+.oh-actions {
+    clear: both;
+    padding: 0 0 10px 0;
+    text-align: right;
+    font-size: 13px;
+}
+
+.oh-locale {
+    display: inline;
+    margin: 0 0 0 10px;
+}
+
+.oh-locale__link {
+    margin: 0 0 0 8px;
+    color: #9fb6c2;
+}
+
+.oh-mark {
+    display: inline;
+    margin: 0 0 0 12px;
+}
+
+.oh-shadow {
+    float: none;
+    width: 100%;
+    height: 79px;
+    background: transparent url("/themes/ohniva/header-shadow.png") no-repeat center top;
+}
+
+.oh-main {
+    position: relative;
+    float: none;
+    width: 100%;
+    z-index: 1;
+}
+
+.oh-content {
+    width: 920px;
+    margin: 0 auto;
+    padding: 10px 0 50px 0;
+}
+
+.oh-stage {
+    float: none;
+    width: 920px;
+}
+
+.oh-page-header {
+    margin: 18px 0;
+    text-align: center;
+}
+
+.oh-page-title {
+    margin: 0;
+    font-size: 40px;
+    color: #f4f1e8;
+}
+
+.oh-page-title b {
+    font-family: "latobold", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-weight: normal;
+    color: #f4f1e8;
+}
+
+.oh-layout {
+    float: none;
+    width: 100%;
+}
+
+.oh-main-col {
+    float: left;
+    display: inline;
+    width: 600px;
+}
+
+.oh-rail {
+    float: right;
+    display: inline;
+    width: 290px;
+}
+
+.oh-panel {
+    float: none;
+    margin: 0 0 20px 0;
+    border: 1px solid #1b1b1b;
+    background: #2f3336 url("/themes/ohniva/panel-blue.jpg") repeat;
+    box-shadow: 0 0 3px rgba(0, 0, 0, .9);
+}
+
+.oh-panel__header {
+    padding: 12px 16px;
+    background: #3d5f78 url("/themes/ohniva/panel-blue.jpg") repeat;
+    border-bottom: 1px solid #1b1b1b;
+}
+
+.oh-panel__title {
+    margin: 0;
+    font-family: "latolight", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 24px;
+    color: #e7cc7e;
+    letter-spacing: 1px;
+}
+
+.oh-panel__body {
+    padding: 18px 22px;
+    color: #c9d2d6;
+}
+
+.oh-panel__footer {
+    padding: 10px 16px;
+    background: #24282b url("/themes/ohniva/pattern.gif") repeat -70% 0;
+    border-top: 1px solid #000;
+    color: #aeb8bd;
+    font-size: 13px;
+    text-align: right;
+}
+
+.oh-welcome {
+    margin: 0 0 20px 0;
+}
+
+.oh-welcome__lead {
+    font-size: 21px;
+    color: #c6a460;
+}
+
+.oh-welcome__sign {
+    margin: 0;
+    text-align: right;
+    color: #9fb6c2;
+    font-size: 12px;
+    letter-spacing: 1px;
+}
+
+.oh-welcome__footer .oh-welcome__mark {
+    color: #e7cc7e;
+}
+
+.oh-gallery {
+    margin: 18px 0 5px 0;
+}
+
+.oh-gallery__link {
+    float: left;
+    display: block;
+    margin: 0 5px 5px 0;
+    border: 1px solid #1b1b1b;
+}
+
+.oh-gallery__link:hover {
+    border-color: #74c2e1;
+}
+
+.oh-gallery__thumb {
+    display: block;
+    width: 140px;
+    height: 105px;
+}
+
+.oh-banners {
+    margin: 10px 0 0 0;
+}
+
+.oh-banner {
+    float: left;
+    display: inline;
+    width: 140px;
+    margin: 0 6px 0 0;
+    border: 1px solid #1b1b1b;
+    border-radius: 0 0 8px 8px;
+    background: #2f3336 url("/themes/ohniva/panel-blue.jpg") repeat;
+    box-shadow: 0 0 5px rgba(0, 0, 0, .2);
+}
+
+.oh-banner--yellow .oh-banner__head {
+    background: #f7bf09;
+    background: linear-gradient(#ffe177, #f7bf09);
+    border-color: #d8b538;
+}
+
+.oh-banner--orange .oh-banner__head {
+    background: #ff7f00;
+    background: linear-gradient(#ffa14f, #ff7f00);
+    border-color: #e57300;
+}
+
+.oh-banner--red .oh-banner__head {
+    background: #d54b23;
+    background: linear-gradient(#ef5f54, #d54b23);
+    border-color: #b43d1b;
+}
+
+.oh-banner--green .oh-banner__head {
+    background: #778d48;
+    background: linear-gradient(#9ca46b, #778d48);
+    border-color: #697c41;
+}
+
+.oh-banner__head {
+    padding: 10px 10px 6px 10px;
+    border-bottom: 1px solid #1b1b1b;
+    text-align: center;
+}
+
+.oh-banner__kicker {
+    display: block;
+    font-family: "latolight", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 12px;
+    letter-spacing: 1px;
+    color: #3b2a10;
+}
+
+.oh-banner__title {
+    display: block;
+    font-family: "engebrechtreregular", Georgia, "Times New Roman", Times, serif;
+    font-size: 28px;
+    font-weight: normal;
+    color: #3b2a10;
+    line-height: 1.05;
+    text-shadow: 0 0 1px #fff;
+}
+
+.oh-banner__note {
+    margin: 8px 10px;
+    color: #c9d2d6;
+    font-size: 12px;
+    text-align: center;
+}
+
+.oh-banner__cta {
+    display: block;
+    margin: 0 10px 10px 10px;
+    padding: 6px 0;
+    border: 1px solid #208bbe;
+    border-radius: 3px;
+    background: #42acdf;
+    background: linear-gradient(#42acdf, #2295cc);
+    box-shadow: inset 0 11px 0 -10px #61b9e4;
+    color: #fff;
+    font-family: "latobold", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 14px;
+    text-align: center;
+    text-shadow: 0 1px #1b75a0;
+}
+
+.oh-banner__cta:hover {
+    color: #fff;
+    border-color: #1b75a0;
+}
+
+.oh-rail__group {
+    float: none;
+    margin: 0 0 14px 0;
+    border: 1px solid #1b1b1b;
+    background: #2a3034 url("/themes/ohniva/panel-dark.jpg") repeat;
+}
+
+.oh-rail__head {
+    padding: 8px 12px;
+    background: #3d5f78 url("/themes/ohniva/panel-blue.jpg") repeat;
+    border-bottom: 1px solid #1b1b1b;
+}
+
+.oh-rail__title {
+    margin: 0;
+    font-family: "latolight", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 17px;
+    letter-spacing: 1px;
+    color: #e7cc7e;
+}
+
+.oh-rail__body {
+    padding: 9px 12px;
+}
+
+.oh-rail__body p {
+    margin: 0 0 6px 0;
+}
+
+.oh-rail__link {
+    display: block;
+    padding: 3px 0;
+    border-top: 1px solid #5c5c5c;
+    color: #74c2e1;
+    font-size: 15px;
+}
+
+.oh-rail__link:hover {
+    color: #d9ecee;
+}
+
+.oh-rail__foot {
+    padding: 5px 12px;
+    background: #24282b url("/themes/ohniva/pattern.gif") repeat -70% 0;
+    border-top: 1px solid #000;
+    color: #aeb8bd;
+    font-size: 11px;
+    text-align: right;
+}
+
+.oh-section {
+    float: none;
+    margin: 0 0 24px 0;
+    border: 1px solid #1b1b1b;
+    background: #2f3336 url("/themes/ohniva/panel-blue.jpg") repeat;
+}
+
+.oh-section__title {
+    margin: 0;
+    padding: 14px 20px;
+    background: #3d5f78 url("/themes/ohniva/panel-blue.jpg") repeat;
+    border-bottom: 1px solid #1b1b1b;
+    color: #e7cc7e;
+    font-size: 28px;
+}
+
+.oh-section .oh-article__body {
+    padding: 18px 22px;
+}
+
+.oh-section .oh-cards {
+    padding: 18px 22px;
+}
+
+.oh-section .oh-card {
+    float: none;
+    border: 0;
+    border-bottom: 1px solid #394247;
+    background: transparent;
+    box-shadow: none;
+}
+
+.oh-section .oh-card__body {
+    padding: 12px 0;
+}
+
+.oh-section .oh-tags {
+    padding: 18px 22px 0 22px;
+}
+
+.oh-section .oh-pager {
+    padding: 0 22px 18px 22px;
+}
+
+.oh-grid {
+    float: none;
+    margin: 0;
+}
+
+.oh-grid__main {
+    float: none;
+    display: block;
+    width: auto;
+}
+
+.oh-grid__aside {
+    float: none;
+    display: block;
+    width: auto;
+    margin: 18px 0 0 0;
+}
+
+.oh-cards {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.oh-card {
+    float: none;
+    margin: 0 0 16px 0;
+    padding: 0;
+    border: 1px solid #1b1b1b;
+    background: #2f3336 url("/themes/ohniva/panel-blue.jpg") repeat;
+}
+
+.oh-card__body {
+    padding: 16px 18px;
+}
+
+.oh-card__title {
+    margin: 0 0 6px 0;
+    font-size: 23px;
+}
+
+.oh-card__meta {
+    margin: 0 0 10px 0;
+    color: #9fb6c2;
+    font-size: 13px;
+}
+
+.oh-card__excerpt {
+    margin: 0;
+    font-size: 15px;
+}
+
+.oh-card__image {
+    display: block;
+    float: none;
+    width: 100%;
+}
+
+.oh-meta {
+    color: #9fb6c2;
+    font-size: 13px;
+}
+
+.oh-tags {
+    margin: 14px 0 0 0;
+}
+
+.oh-tag {
+    display: inline;
+    margin: 0 8px 8px 0;
+    padding: 3px 9px;
+    border: 1px solid #4f82b4;
+    border-radius: 3px;
+    color: #74c2e1;
+    font-size: 13px;
+}
+
+.oh-pager {
+    margin: 18px 0 0 0;
+    font-size: 14px;
+}
+
+.oh-article__title {
+    margin: 0 0 14px 0;
+}
+
+.oh-article__meta {
+    margin: 0 0 16px 0;
+    color: #9fb6c2;
+    font-size: 13px;
+}
+
+.oh-article__cover {
+    display: block;
+    width: 100%;
+    margin: 0 0 18px 0;
+}
+
+.oh-article__body {
+    color: #c9d2d6;
+}
+
+.oh-article {
+    float: none;
+}
+
+.oh-article__body h2 {
+    margin: 28px 0 12px 0;
+    font-size: 28px;
+    color: #c6a460;
+}
+
+.oh-article__body h3 {
+    margin: 24px 0 10px 0;
+}
+
+.oh-article__tags {
+    margin: 22px 0 0 0;
+}
+
+.oh-toc {
+    padding: 16px 18px;
+    border: 1px solid #1b1b1b;
+    background: #2a3034 url("/themes/ohniva/panel-dark.jpg") repeat;
+}
+
+.oh-toc__title {
+    margin: 0 0 10px 0;
+    font-size: 20px;
+    color: #e7cc7e;
+}
+
+.oh-toc__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 14px;
+}
+
+.oh-toc__item {
+    margin: 0 0 6px 0;
+}
+
+.oh-toc__item--sub {
+    margin-left: 14px;
+    font-size: 13px;
+}
+
+.oh-author {
+    margin: 0 0 24px 0;
+    padding: 18px 22px;
+    border: 1px solid #1b1b1b;
+    background: #2f3336 url("/themes/ohniva/panel-blue.jpg") repeat;
+}
+
+.oh-author__name {
+    margin: 0;
+}
+
+.oh-auth {
+    width: 520px;
+    margin: 30px auto 0 auto;
+}
+
+.oh-auth__title {
+    margin: 0 0 20px 0;
+    text-align: center;
+}
+
+.oh-field {
+    margin: 0 0 14px 0;
+}
+
+.oh-field__label {
+    display: block;
+    margin: 0 0 5px 0;
+}
+
+.oh-field__input {
+    width: 94%;
+}
+
+.oh-field--check {
+    padding: 4px 0;
+}
+
+.oh-errors {
+    margin: 0 0 16px 0;
+    padding: 12px 16px;
+    border: 1px solid #9c3f35;
+    border-radius: 3px;
+    background: #3a1f1c;
+    color: #f3c8c1;
+}
+
+.oh-errors__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.oh-footnote {
+    margin: 16px 0 0 0;
+    color: #9fb6c2;
+    font-size: 14px;
+}
+
+.oh-footer {
+    position: relative;
+    float: none;
+    width: 100%;
+    padding: 20px 0 28px 0;
+    border-top: 1px solid rgba(255, 255, 255, .2);
+    background: #0b0c0d url("/themes/ohniva/panel-dark.jpg") repeat;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, .5);
+    color: #9fb6c2;
+    font-size: 13px;
+    z-index: 2;
+}
+
+.oh-footer__inner {
+    width: 920px;
+    margin: 0 auto;
+}
+
+.oh-footer__nav {
+    float: right;
+}
+
+.oh-footer__link {
+    margin: 0 0 0 14px;
+}
+
+.oh-footer__copy {
+    float: left;
+}
+
+.oh-error {
+    padding: 40px 0;
+    text-align: center;
+}
+
+.oh-error__status {
+    margin: 0 0 10px 0;
+    color: #c6a460;
+    font-family: "latin_modern_roman_dunhil10Rg", Georgia, "Times New Roman", Times, serif;
+    font-size: 64px;
+}
+
+.oh-clear {
+    clear: both;
+    height: 1px;
+    overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .oh-slide {
+        transition: none;
+    }
+}
+
+@media (max-width: 960px) {
+    .oh-header__inner, .oh-content, .oh-footer__inner {
+        width: auto;
+        margin: 0 16px;
+    }
+
+    .oh-stage {
+        width: auto;
+    }
+
+    .oh-main-col, .oh-rail {
+        float: none;
+        display: block;
+        width: auto;
+    }
+
+    .oh-stage p img,
+    .oh-article__body img {
+        width: 100%;
+    }
+
+    .oh-brand, .oh-brand__logo {
+        width: 100px;
+        height: 100px;
+    }
+
+    .oh-backdrop {
+        display: none;
+    }
+
+    .oh-nav {
+        padding: 20px 0 0 0;
+    }
+
+    .oh-nav__item {
+        margin: 0 10px 6px 0;
+    }
+
+    .oh-nav__link {
+        font-size: 18px;
+    }
+
+    .oh-auth {
+        width: auto;
+    }
+}
+
+/* A tablet never hovers either, so the group keeps the same tap toggle
+   the phone gets. The nav already reads as a stacked list at this width;
+   the children open in place under their group instead of floating. */
+@media (max-width: 768px) {
+    /* The whole list collapses behind one button. The oh-js class is
+       set only when the document can toggle it, so a browser without
+       the script keeps the stacked list and sees no dead control. */
+    .oh-js .oh-nav__menu {
+        display: inline-block;
+        float: right;
+        min-width: 44px;
+        min-height: 44px;
+        margin: 0;
+        padding: 0 10px;
+        font: inherit;
+        font-size: 22px;
+        line-height: 42px;
+        text-align: center;
+        color: #fcedc0;
+        background: transparent;
+        border: 1px solid #2a3034;
+        cursor: pointer;
+    }
+
+    .oh-js .oh-nav__menu-glyph {
+        display: block;
+    }
+
+    /* The button shows the glyph that names what the next tap does:
+       the hamburger opens the list and the cross closes it. The state
+       is the aria-expanded the script already flips. */
+    .oh-js .oh-nav__menu[aria-expanded="true"] .oh-nav__menu-glyph {
+        display: none;
+    }
+
+    .oh-js .oh-nav__menu[aria-expanded="true"] .oh-nav__menu-close {
+        display: block;
+    }
+
+    /* Cascade's phone reset shows every nav block with !important, so
+       the collapsed state has to answer in the same register. */
+    .oh-js .oh-nav {
+        display: none !important;
+    }
+
+    .oh-js .oh-nav.oh-nav--open {
+        display: block !important;
+    }
+
+    .oh-nav {
+        float: none;
+        clear: both;
+        padding: 8px 0 0 0;
+    }
+
+    .oh-nav__list {
+        margin: 0;
+    }
+
+    .oh-nav__item {
+        float: none;
+        display: block;
+        margin: 0;
+        border-top: 1px solid #2a3034;
+    }
+
+    .oh-nav__link {
+        padding: 9px 0;
+    }
+
+    .oh-nav__item--has-children {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+    }
+
+    .oh-nav__item--has-children > .oh-nav__link {
+        flex: 1 1 auto;
+    }
+
+    .oh-nav__toggle {
+        display: inline-block;
+        flex: none;
+        min-width: 44px;
+        min-height: 44px;
+        margin: 0;
+        padding: 0 8px;
+        font: inherit;
+        line-height: 1;
+        color: #fcedc0;
+        background: transparent;
+        border: 0;
+        cursor: pointer;
+    }
+
+    /* Tapping the link only flashes the panel before the browser follows
+       the href. The toggle owns the open state here; the hover and focus
+       rules that open the desktop flyout are suppressed. */
+    .oh-nav__item--has-children:hover > .oh-nav__sub,
+    .oh-nav__item--has-children:focus-within > .oh-nav__sub {
+        display: none;
+    }
+
+    .oh-nav__item--has-children.oh-nav__item--open > .oh-nav__sub {
+        display: block;
+    }
+
+    .oh-nav__sub {
+        position: static;
+        flex-basis: 100%;
+        min-width: 0;
+        max-height: none;
+        overflow: visible;
+        margin: 0 0 8px 14px;
+        padding: 0;
+        background: transparent;
+        border: 0;
+    }
+
+    .oh-nav__sub .oh-nav__item {
+        border-top: 0;
+    }
+
+    .oh-nav__sub .oh-nav__link {
+        padding: 6px 0;
+        font-size: 17px;
+        color: #e7cc7e;
+    }
+}
+
+@media (max-width: 600px) {
+    body {
+        font-size: 16px;
+    }
+
+    .oh-brand, .oh-brand__logo {
+        width: 84px;
+        height: 84px;
+    }
+
+    .oh-page-header {
+        margin: 10px 0;
+    }
+
+    .oh-page-title {
+        font-size: 30px;
+    }
+
+    .oh-content {
+        padding: 10px 0 30px 0;
+    }
+
+    .oh-panel__body {
+        padding: 14px 16px;
+    }
+
+    .oh-banner {
+        float: none;
+        display: block;
+        width: auto;
+        margin: 0 0 10px 0;
+    }
+
+    .oh-gallery__link {
+        margin: 0 3px 3px 0;
+    }
+
+    .oh-footer__nav, .oh-footer__copy {
+        float: none;
+        display: block;
+        margin: 0 0 8px 0;
+    }
+
+    .oh-footer__link {
+        margin: 0 12px 0 0;
+    }
+}
+
+
+/* A token is one word to the line breaker, so a URL or a long sample can push
+   the document wider than the phone it is read on. `break-word` takes a break
+   inside that word only when it would cross the edge: prose keeps its word
+   breaks, and a fenced block still scrolls inside itself because `pre` does
+   not wrap. */
+body {
+    overflow-wrap: break-word;
+}

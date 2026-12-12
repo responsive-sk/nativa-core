@@ -110,10 +110,24 @@ pass "--no-profile → skipped, kernel defaults"
 settings="$WORK/with-settings"
 clone_into "$settings"
 
-if ! php "$settings/bin/cms" module:add Settings > "$settings/install.log" 2>&1; then
-    cat "$settings/install.log" >&2
-    fail "module:add Settings failed in the clone — the case below would be vacuous"
-fi
+# module:add installs one slice at a time and refuses a missing dependency by
+# name, so the closure this loop walks is read out of the catalogue rather than
+# restated here. It said `Navigation` alone until Settings gained `Markdown`
+# with the SEO tab, and a copy in this script is what went stale first.
+closure=$(php "$settings/bin/nativa" module:show Settings | sed -n 's/^  closure: *//p')
+
+case "$closure" in
+    *'('*) closure='' ;; # a leaf prints a prose placeholder, not a list
+esac
+
+[ -n "$closure" ] || fail "module:show Settings printed no closure in the clone"
+
+for module in ${closure//,/ } Settings; do
+    if ! php "$settings/bin/nativa" module:add "$module" > "$settings/install.log" 2>&1; then
+        cat "$settings/install.log" >&2
+        fail "module:add $module failed in the clone — the case below would be vacuous"
+    fi
+done
 
 if [ ! -d "$settings/src/Modules/Settings" ]; then
     fail "module:add Settings exited 0 without installing the module"

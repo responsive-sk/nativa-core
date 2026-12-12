@@ -16,15 +16,15 @@ use Modules\Users\Infrastructure\Persistence\Repositories\UserRepository;
 use RuntimeException;
 
 /**
- * bin/cms user:operator — the supported path to a first operator.
+ * bin/nativa user:operator — the supported path to a first operator.
  *
- * Measured 2026-10-17: a fresh `php bin/cms migrate` produced an empty
+ * Measured 2026-10-17: a fresh `php bin/nativa migrate` produced an empty
  * users.db — no users, no roles, no permissions — and `/register` creates an
  * account that then answers 403 on every `/mark` page ("mark.access permission
  * is required"). The installation was a dead end with no supported way out.
  *
  * This command is that way out, and it stays a COMMAND rather than a seeder on
- * purpose: `bin/cms migrate` runs on every deployment, and a migration that
+ * purpose: `bin/nativa migrate` runs on every deployment, and a migration that
  * planted a known password would ship one to production. The operator asks for
  * the account, once.
  *
@@ -70,13 +70,13 @@ final readonly class EnsureOperatorCommand
 
         if (null === $parsed) {
             $output->writeln('user:operator: unknown or incomplete option.');
-            $output->writeln('Usage: php bin/cms user:operator [email] [password] [--name=NAME | --name NAME]');
+            $output->writeln('Usage: php bin/nativa user:operator [email] [password] [--name=NAME | --name NAME]');
 
             return 1;
         }
 
         if (true === $parsed) {
-            $output->writeln('Usage: php bin/cms user:operator [email] [password] [--name=NAME | --name NAME]');
+            $output->writeln('Usage: php bin/nativa user:operator [email] [password] [--name=NAME | --name NAME]');
             $output->writeln('');
             $output->writeln('  Creates (or repairs) an administrator account.');
             $output->writeln('  Defaults: admin@example.test / admin1234');
@@ -101,7 +101,7 @@ final readonly class EnsureOperatorCommand
         }
 
         if (!$this->schemaExists()) {
-            $output->writeln('user:operator: the users table does not exist — run `php bin/cms migrate` first.');
+            $output->writeln('user:operator: the users table does not exist — run `php bin/nativa migrate` first.');
 
             return 1;
         }

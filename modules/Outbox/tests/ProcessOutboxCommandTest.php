@@ -17,7 +17,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\SqliteDatabase;
 
 /**
- * ProcessOutboxCommandTest — the operator command `bin/cms outbox:process`
+ * ProcessOutboxCommandTest — the operator command `bin/nativa outbox:process`
  * drives, beside the code it covers (module test contract: drives the
  * INSTALLED copy, skips on a kernel-only tree).
  *
@@ -117,7 +117,7 @@ final class ProcessOutboxCommandTest extends TestCase
 
         // The command registers the handler its OWN module can see. The
         // Audit↔Outbox pairing is the one it cannot, which is what
-        // `wire_module_handlers()` is for and why `bin/cms` calls it before
+        // `wire_module_handlers()` is for and why `bin/nativa` calls it before
         // handing over the argv — without it every `security.*` message would
         // be parked as unroutable by a CLI drain.
         $this->assertStringContainsString('article.published', $output->text());

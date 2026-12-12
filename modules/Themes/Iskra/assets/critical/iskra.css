@@ -1,0 +1,538 @@
+/* iskra.css — the Svelte theme's stylesheet.
+ *
+ * It lives in the module and nowhere else: the built bundle ships JavaScript
+ * only, so this file is what every page inlines, with or without a build.
+ * `iskra-form.css` is its one companion, generated from the starter's form
+ * block because the Forms module builds its classes from `is-`.
+ * Classes carry the `is-` prefix (`ThemeClassOwnershipTest`), and the three
+ * shared font names are declared at `:root` so module surfaces rendered
+ * inside this theme keep their own faces (docs/themes.md).
+ */
+
+:root {
+    --is-ink: #10131a;
+    --is-paper: #f6f3ec;
+    --is-paper-soft: #efeade;
+    --is-line: #d9d2c2;
+    --is-muted: #6b6558;
+    --is-accent: #1f6f5c;
+    --is-accent-ink: #f6f3ec;
+    --is-surface: #ffffff;
+    --is-gutter: 3rem;
+    --theme-font-title: "Georgia", "Times New Roman", serif;
+    --theme-font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
+    --theme-font-mono: ui-monospace, "SFMono-Regular", "Menlo", monospace;
+    /* The two numbers a module band needs to fill the screen under this shell:
+       the header is 71px at the root size, and `.is-main` pays 3rem above its
+       first child. Measured 2026-12-08; the narrow header wraps, so the phone
+       declares its own below. */
+    --theme-header-height: 4.4375rem;
+    --theme-page-inset: 3rem;
+}
+
+/* The dark palette. `FrontendLayout` restores `data-theme` before first paint
+ * (stored choice, else the OS preference), and its one shared handler flips it,
+ * so every token the sheet reads has a second value here. There is no second
+ * source for the choice: the attribute is the state.
+ */
+[data-theme="dark"] {
+    --is-ink: #f2efe6;
+    --is-paper: #10131a;
+    --is-paper-soft: #171b24;
+    --is-line: #2a303c;
+    --is-muted: #a9a396;
+    --is-accent: #4fb89c;
+    --is-accent-ink: #10131a;
+    --is-surface: #1a1f29;
+}
+
+/* One rem each side on a phone. The column below reads this token and nothing
+ * else sets a width, so the inset is paid once per level of the page, not once
+ * per block.
+ */
+@media (max-width: 40rem) {
+    :root {
+        --is-gutter: 2rem;
+    }
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--is-paper);
+    color: var(--is-ink);
+    font-family: var(--theme-font-body);
+    line-height: 1.6;
+}
+
+a {
+    color: var(--is-accent);
+}
+
+.is-header,
+.is-footer {
+    border-bottom: 1px solid var(--is-line);
+}
+
+/* The header stays at the top of the window and lets a little through: the
+ * band the page opens with is the same window height as the shell, so the
+ * hero keeps moving under the bar and the bar keeps its own ink readable
+ * because most of the paper is still there. The solid colour first is the
+ * fallback for a browser without `color-mix`; when the narrow sheet is open
+ * the bar turns solid, because a menu over a moving picture is a menu nobody
+ * can read.
+ */
+.is-header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: var(--is-paper);
+    background: color-mix(in srgb, var(--is-paper) 86%, transparent);
+    -webkit-backdrop-filter: blur(0.75rem);
+    backdrop-filter: blur(0.75rem);
+}
+
+html[data-iskra-menu-open] .is-header {
+    background: var(--is-paper);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+
+.is-footer {
+    border-bottom: 0;
+    border-top: 1px solid var(--is-line);
+    margin-top: 4rem;
+}
+
+/* The column, and its only width. The blocks inside it fill it: a second
+ * `width: min(...)` on a nested block subtracts the gutter again, which is how
+ * a phone lost three quarters of a rem per level.
+ */
+.is-header__inner,
+.is-footer__inner,
+.is-main {
+    width: min(68rem, 100% - var(--is-gutter));
+    margin-inline: auto;
+}
+
+.is-header__inner,
+.is-footer__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem 0;
+}
+
+.is-header__brand {
+    color: var(--is-ink);
+    font-family: var(--theme-font-title);
+    font-size: 1.5rem;
+    text-decoration: none;
+    margin-right: auto;
+}
+
+.is-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.is-nav__link {
+    color: var(--is-muted);
+    text-decoration: none;
+}
+
+.is-nav__link:hover,
+.is-nav__link[aria-current="page"] {
+    color: var(--is-ink);
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+}
+
+.is-header__controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.is-locale {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--is-line);
+    border-radius: 999px;
+    background: var(--is-paper-soft);
+    font-family: var(--theme-font-mono);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+}
+
+.is-locale__link {
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    color: var(--is-muted);
+    line-height: 1.4;
+    text-decoration: none;
+}
+
+.is-locale__link:hover {
+    color: var(--is-ink);
+}
+
+.is-locale__link[aria-current="true"] {
+    background: var(--is-accent);
+    color: var(--is-accent-ink);
+}
+
+.is-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    border: 1px solid var(--is-line);
+    border-radius: 999px;
+    background: var(--is-paper-soft);
+    color: var(--is-ink);
+    cursor: pointer;
+}
+
+.is-icon-btn:hover {
+    border-color: var(--is-accent);
+    color: var(--is-accent);
+}
+
+.is-icon-btn:focus-visible {
+    outline: 2px solid var(--is-accent);
+    outline-offset: 2px;
+}
+
+/* One glyph at a time, both in the DOM. The moon is the default so a reader
+ * with scripts disabled sees a control that exists rather than a gap; the
+ * attribute the pre-paint script writes decides which one is true.
+ */
+.is-theme-toggle__sun {
+    display: none;
+}
+
+.is-theme-toggle__moon {
+    display: block;
+}
+
+[data-theme="dark"] .is-theme-toggle__sun {
+    display: block;
+}
+
+[data-theme="dark"] .is-theme-toggle__moon {
+    display: none;
+}
+
+/* The narrow-screen sheet. `data-iskra-menu-ready` is written by the entry
+ * script, so this block is inert in a tree with no build or a reader without
+ * JavaScript: the nav then stays the wrapped inline row it is on a wide
+ * screen, and the burger stays hidden rather than becoming a dead control.
+ */
+.is-menu {
+    display: none;
+}
+
+@media (max-width: 40rem) {
+    html[data-iskra-menu-ready] .is-menu {
+        display: inline-flex;
+    }
+
+    html[data-iskra-menu-ready] .is-nav {
+        display: none;
+        flex-basis: 100%;
+        flex-direction: column;
+        gap: 0.25rem;
+        padding: 0.5rem 0 0.25rem;
+        border-top: 1px solid var(--is-line);
+    }
+
+    html[data-iskra-menu-ready][data-iskra-menu-open] .is-nav {
+        display: flex;
+    }
+
+    html[data-iskra-menu-ready] .is-nav__link {
+        padding: 0.4rem 0;
+    }
+}
+
+.is-main {
+    padding: 3rem 0 1rem;
+}
+
+.is-hero {
+    padding: 3rem 0 2rem;
+}
+
+.is-hero__eyebrow,
+.is-island__eyebrow,
+.is-error__status {
+    font-family: var(--theme-font-mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--is-muted);
+}
+
+.is-hero__title {
+    font-family: var(--theme-font-title);
+    font-size: clamp(2.2rem, 6vw, 4rem);
+    line-height: 1.05;
+    margin: 0.5rem 0 1rem;
+    max-width: 20ch;
+}
+
+.is-hero__lede {
+    font-size: 1.15rem;
+    max-width: 52ch;
+    color: var(--is-muted);
+}
+
+.is-hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 1.75rem;
+}
+
+.is-button {
+    display: inline-block;
+    padding: 0.6rem 1.1rem;
+    border: 1px solid var(--is-line);
+    border-radius: 999px;
+    background: var(--is-paper-soft);
+    color: var(--is-ink);
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.is-button--primary {
+    background: var(--is-accent);
+    border-color: var(--is-accent);
+    color: var(--is-accent-ink);
+}
+
+.is-island {
+    background: var(--is-paper-soft);
+    border: 1px solid var(--is-line);
+    border-radius: 1rem;
+    padding: 2rem 1.5rem;
+    margin: 2rem 0 3rem;
+}
+
+.is-island__title {
+    font-family: var(--theme-font-title);
+    font-size: clamp(1.4rem, 3vw, 2rem);
+    margin: 0.4rem 0 1.5rem;
+    max-width: 40ch;
+}
+
+.is-faq {
+    border-top: 1px solid var(--is-line);
+}
+
+.is-faq__item {
+    border-bottom: 1px solid var(--is-line);
+}
+
+.is-faq__question {
+    cursor: pointer;
+    font-weight: 600;
+    padding: 0.9rem 0;
+    list-style: none;
+}
+
+.is-faq__question::-webkit-details-marker {
+    display: none;
+}
+
+.is-faq__question::after {
+    content: "+";
+    float: right;
+    font-family: var(--theme-font-mono);
+    color: var(--is-muted);
+}
+
+.is-faq__item[open] .is-faq__question::after {
+    content: "\2212";
+}
+
+.is-faq__answer {
+    margin: 0 0 1rem;
+    max-width: 62ch;
+    color: var(--is-muted);
+}
+
+/* Revealed by the Svelte island once it has taken over, so a reader without
+ * JavaScript is never told about behaviour the page will not deliver. */
+.is-faq__hint {
+    margin: 1rem 0 0;
+    font-family: var(--theme-font-mono);
+    font-size: 0.78rem;
+    color: var(--is-muted);
+}
+
+.is-section {
+    margin: 2.5rem auto;
+}
+
+.is-section__title {
+    font-family: var(--theme-font-title);
+    font-size: 1.6rem;
+    margin-bottom: 1rem;
+}
+
+.is-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--is-line);
+}
+
+.is-list__item {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: baseline;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--is-line);
+}
+
+.is-list__date {
+    font-family: var(--theme-font-mono);
+    font-size: 0.8rem;
+    color: var(--is-muted);
+}
+
+.is-list__link {
+    color: var(--is-ink);
+    text-decoration: none;
+}
+
+.is-list__link:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+}
+
+.is-list__empty {
+    color: var(--is-muted);
+}
+
+.is-search {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin: 1.5rem 0;
+}
+
+.is-search__label {
+    font-family: var(--theme-font-mono);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    color: var(--is-muted);
+}
+
+.is-search__input {
+    flex: 1 1 14rem;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid var(--is-line);
+    border-radius: 0.5rem;
+    background: var(--is-surface);
+    color: var(--is-ink);
+    font: inherit;
+}
+
+.is-article__title {
+    font-family: var(--theme-font-title);
+    font-size: clamp(1.9rem, 4vw, 2.8rem);
+    line-height: 1.15;
+    margin-bottom: 0.75rem;
+}
+
+.is-article__meta {
+    font-family: var(--theme-font-mono);
+    font-size: 0.8rem;
+    color: var(--is-muted);
+}
+
+.is-article__body {
+    max-width: 68ch;
+    font-size: 1.05rem;
+    /* A URL or a code token is one word to the line breaker. `break-word`
+     * takes a break inside it only when the word would overflow, so ordinary
+     * prose keeps its word breaks and the page keeps its width. */
+    overflow-wrap: break-word;
+}
+
+.is-article__body img {
+    max-width: 100%;
+    height: auto;
+}
+
+.is-article__body pre {
+    overflow-x: auto;
+    padding: 1rem;
+    background: #14171f;
+    color: #e8e4d8;
+    border-radius: 0.5rem;
+    font-family: var(--theme-font-mono);
+    font-size: 0.88rem;
+}
+
+.is-article__body :not(pre) > code {
+    font-family: var(--theme-font-mono);
+    font-size: 0.9em;
+    background: var(--is-paper-soft);
+    padding: 0.1em 0.35em;
+    border-radius: 0.25rem;
+}
+
+.is-article__body blockquote {
+    margin: 1.5rem 0;
+    padding-left: 1rem;
+    border-left: 3px solid var(--is-accent);
+    color: var(--is-muted);
+}
+
+.is-article__tail {
+    margin-top: 3rem;
+    border-top: 1px solid var(--is-line);
+    padding-top: 2rem;
+}
+
+.is-error {
+    padding: 4rem 0;
+}
+
+.is-error__title {
+    font-family: var(--theme-font-title);
+    font-size: clamp(1.8rem, 5vw, 3rem);
+    margin: 0.3rem 0 1rem;
+}
+
+.is-error__detail {
+    max-width: 60ch;
+    color: var(--is-muted);
+}
+
+@media (max-width: 40rem) {
+    .is-header__inner,
+    .is-footer__inner {
+        align-items: flex-start;
+    }
+
+    .is-hero__title {
+        max-width: none;
+    }
+}

@@ -204,10 +204,21 @@ final class CardboardNavContractTest extends TestCase
             static fn (array $item): bool => '/mark/media' === $item['href'],
         ));
 
-        self::assertCount(1, $media, 'the row replaces the declaration instead of adding a second link');
-        self::assertSame('row-media', $media[0]['id']);
-        self::assertSame('Images', $media[0]['label']);
-        self::assertSame(5, $media[0]['sort_order']);
+        // Media declares the group and a Library child on the same href, the
+        // pairing Blog uses. The stored row replaces the group it pairs with;
+        // the child's declaration remains a second, legitimate link.
+        self::assertCount(2, $media, 'the row replaces its paired group and leaves the declared child');
+        $ids = array_column($media, 'id');
+        self::assertContains('row-media', $ids);
+        self::assertContains('_library', $ids);
+        self::assertNotContains('_media', $ids, 'the group declaration lost to the stored row');
+
+        $row = array_values(array_filter(
+            $media,
+            static fn (array $item): bool => 'row-media' === $item['id'],
+        ))[0];
+        self::assertSame('Images', $row['label']);
+        self::assertSame(5, $row['sort_order']);
     }
 
     /**

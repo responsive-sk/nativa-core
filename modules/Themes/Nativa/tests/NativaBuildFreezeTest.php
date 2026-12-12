@@ -4,9 +4,9 @@ declare(strict_types = 1);
 
 namespace Modules\Themes\Nativa\Tests;
 
-use Themes\AssetManager;
-use Themes\PageSurface;
-use View\InlineCss;
+use Modules\Core\Application\Services\AssetManager;
+use Modules\Core\Domain\PageSurface;
+use Modules\Core\Application\Services\View\InlineCss;
 use Modules\Core\Infrastructure\Paths\AppPaths;
 use Modules\Themes\Nativa\Theme\NativaTheme;
 use PHPUnit\Framework\Attributes\Test;
@@ -36,14 +36,21 @@ final class NativaBuildFreezeTest extends TestCase
     }
 
     /**
-     * Budgets with headroom over the freezing build: one small behaviour, no
-     * framework runtime, no highlighter. The ceiling is here to fail when a
-     * library is imported into the entry, not to pin bytes.
+     * Budgets with headroom over the freezing build: small behaviours (the
+     * TOC scrollspy, the shared date picker, the shared gallery lightbox and
+     * its standalone content images), no framework runtime, no highlighter.
+     * Measured 10 566 B after content images joined the lightbox, and 13 073 B
+     * after the shared cookie consent added 2 507 B; the ceiling is here to
+     * fail when a library is imported into the entry, not to pin bytes.
      */
-    private const int JS_BUDGET = 6000;
+    private const int JS_BUDGET = 13_600;
 
-    /** The stylesheet is the module's own file plus minification headroom. */
-    private const int CSS_BUDGET = 24_000;
+    /**
+     * The stylesheet is the module's own file plus minification headroom.
+     * Raised from 24 000 once the generated comments and questions blocks
+     * joined the bundle (25 719 B measured); the headroom stays about 800 B.
+     */
+    private const int CSS_BUDGET = 26_500;
 
     protected function setUp(): void
     {

@@ -12,7 +12,7 @@ use Modules\Outbox\Interfaces\HTTP\OutboxServices;
 use RuntimeException;
 
 /**
- * bin/cms outbox:process — drain the outbox queue and prune it.
+ * bin/nativa outbox:process — drain the outbox queue and prune it.
  *
  * The kit ships no worker and no cron, so the in-request drain in
  * `OutboxDrain` is the normal delivery path. This command is the operator
@@ -35,7 +35,7 @@ use RuntimeException;
  *
  *   So the parsing is here, `$argv` in and an exit code out, with
  *   `CliOutput` — the same seam `DatabaseMigrator` already uses — as the
- *   output contract. `bin/cms` owns the printing; this class owns the
+ *   output contract. `bin/nativa` owns the printing; this class owns the
  *   behaviour, which is what lets a test drive it in-process.
  *
  * Options keep the symfony spelling AND both value spellings, because the

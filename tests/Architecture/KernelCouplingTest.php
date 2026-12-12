@@ -70,7 +70,16 @@ final class KernelCouplingTest extends TestCase
      *
      * @var array<string, array{string, string, string}>
      */
-    private const array COUPLING_LEDGER = [];
+    private const array COUPLING_LEDGER = [
+        'src/Modules/KernelTheme/Theme/KernelTheme.php::Modules\\ContentLocale\\Interfaces\\HTTP\\ContentLocaleServices' => [
+            'ContentLocale',
+            'G',
+            'The switcher renders without the module: class_exists guards the mapper call and the '
+                . 'short locale prefix is the fallback, so the sample app renders its homepage with '
+                . 'ContentLocale absent. Moving the mapping behind the shell port would change the '
+                . 'port for every provider to buy one fallback.',
+        ],
+    ];
 
     /**
      * `M` + `C` edges still unresolved.
@@ -128,13 +137,7 @@ final class KernelCouplingTest extends TestCase
     {
         $edges = KernelCoupling::edges();
 
-        // The contract's type, not the current value's: a phpstan that reads
-        // `COUPLING_LEDGER`'s literal `[]` narrows `$stale` and `$answer` to
-        // *NEVER* and reports the two loops below as dead — correct for today's
-        // row count, and exactly the narrowing that would stop analysing this
-        // code the moment a row is added. The ledger is written to grow.
-        /** @var array<string, array{string, string, string}> $ledger */
-        $ledger = self::COUPLING_LEDGER;
+        $ledger = self::ledger();
 
         $unclassified = array_diff_key($edges, $ledger);
         $stale = array_diff_key($ledger, $edges);
@@ -212,10 +215,28 @@ final class KernelCouplingTest extends TestCase
      * every feature-module import, so the baseline is zero: a new `M`/`C` row
      * is a decision to unwind, not a number to raise.
      */
+    /**
+     * The ledger as the contract's type, not the current literal's.
+     *
+     * A phpstan that reads the constant's literal value narrows every row to
+     * the answers present today, so `$row[1]` is a constant and the `M`/`C`
+     * filter becomes provably dead — correct for this row count and exactly the
+     * narrowing that stops analysing the file the moment somebody adds a row of
+     * another answer. Returning the constant through a declared `array<…>` type
+     * keeps the call sites on the contract, which is the type this ledger is
+     * written against.
+     *
+     * @return array<string, array{string, string, string}>
+     */
+    private static function ledger(): array
+    {
+        return self::COUPLING_LEDGER;
+    }
+
     public function testTheUnresolvedEdgeCountOnlyShrinks(): void
     {
         $unresolved = array_filter(
-            self::COUPLING_LEDGER,
+            self::ledger(),
             static fn (array $row): bool => \in_array($row[1], ['M', 'C'], true),
         );
 

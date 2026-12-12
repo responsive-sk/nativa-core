@@ -13,7 +13,7 @@ use RuntimeException;
  * CoverRenderHandler — the consumer half of `CoverJobs`, for the Queue module.
  *
  * It wraps the OPERATOR'S COMMAND rather than reaching into `CoverGenerator`
- * itself. That is deliberate: `bin/cms generate-images` and the queued cover
+ * itself. That is deliberate: `bin/nativa generate-images` and the queued cover
  * are the same work, and if the handler had its own copy of the rendering —
  * the front matter extraction, the locale collision rule, the raster fallbacks
  * — the two would drift, and the copy nobody runs by hand is the copy that
