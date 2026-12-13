@@ -25,8 +25,8 @@ use RecursiveIteratorIterator;
  *   segment is NOT a display value and only the hand-encoding rule applies.
  *
  * The encoder is `Modules\Core\Domain\Slug::segment()`. It lives in the kernel
- * because Themes and Site may not import Blog (a theme that named a module
- * would be removable only after it). Encoding the DISPLAY value instead
+ * because Themes may not import Blog (a theme that named a module would be
+ * removable only after it). Encoding the DISPLAY value instead
  * (`rawurlencode('architektúra')` → `architekt%C3%BAra`) builds a path no
  * route answers: every Slovak tag 404'd that way, and `schema.org` folded to
  * `schema-org` while the link said `schema.org`.
@@ -54,7 +54,7 @@ final class TaxonomyLinkContractTest extends TestCase
      *
      * @var list<string>
      */
-    private const array SURFACES = ['modules/Themes', 'modules/Site'];
+    private const array SURFACES = ['modules/Themes'];
 
     /**
      * Pages answers a root address from the slug the page already owns, so its

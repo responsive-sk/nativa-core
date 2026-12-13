@@ -6,7 +6,7 @@
 # the module set, the theme and the identity, resolves the closure through
 # `bin/ops/sample-profile.php`, and hands the answer to the exporter as one
 # explicit `--profile-overlay` file. The exporter still reads its base profile
-# from the commit; the overlay only changes the four keys it owns.
+# from the commit; the overlay only changes the five keys it owns.
 #
 # The answers are never committed and never written into the source tree. The
 # overlay lives in a temporary file for the length of the run.
@@ -48,7 +48,10 @@
 #   --operator-password=<pw> that account's password; a run without one
 #                           generates it and prints it once
 #   --no-operator           export without creating the panel's account
-#   --to=<dir>              export target (the exporter default when absent)
+#   --to=<dir>              export target; dist/<profile slug> is offered
+#                           when absent, in the form and in the summary
+#   --force                 replace a non-empty export target; the exporter
+#                           keeps its .git and the runtime state beside it
 #   --ref=<commit>          commit to export (default HEAD)
 #   --profile=<dir>         profile to read (default bin/export/kernel)
 #   --check                 export into a temporary tree and run its suite
@@ -64,6 +67,7 @@ PROFILE="bin/export/kernel"
 TARGET=""
 REF="HEAD"
 CHECK=false
+FORCE=false
 PRINT_PROFILE=false
 PRINT_COMMAND=false
 ALL=false
@@ -142,6 +146,7 @@ while [ $# -gt 0 ]; do
         --no-operator) OPERATOR=false ;;
         --to) need_value "$1" "${2:-}"; TARGET="$2"; shift ;;
         --to=*) TARGET="${1#*=}" ;;
+        --force) FORCE=true ;;
         --ref) need_value "$1" "${2:-}"; REF="$2"; shift ;;
         --ref=*) REF="${1#*=}" ;;
         --profile) need_value "$1" "${2:-}"; PROFILE="$2"; shift ;;
@@ -158,6 +163,10 @@ done
 
 if [ "$CHECK" = true ] && [ -n "$TARGET" ]; then
     fail "--check exports into a temporary tree; drop --to" 2
+fi
+
+if [ "$CHECK" = true ] && [ "$FORCE" = true ]; then
+    fail "--check exports into a temporary tree; drop --force" 2
 fi
 
 if [ "$OPERATOR" = false ] && [ -n "$OPERATOR_PASSWORD" ]; then
@@ -491,14 +500,110 @@ form_database() {
     fi
 }
 
+# The profile's own default target, read from the commit the export reads.
+# `--ref` is resolved later, so the form opens on the flag's value as given;
+# an unreadable profile answers with nothing and `resolve_target` refuses with
+# `--to` named.
+profile_default_target() {
+    git -C "$ROOT" show "$REF:$PROFILE/profile.json" 2>/dev/null | php -r '
+        $profile = json_decode((string) stream_get_contents(STDIN), true);
+        echo (string) ($profile["default_target"] ?? "");
+    ' || true
+}
+
+# The installer's own default: a tree under `dist/`, named by the profile's
+# slug, so a run without --to lands where the deployment artifact is uploaded
+# from rather than beside the checkout. A profile without a slug keeps its
+# `default_target`, which is the exporter's own fallback.
+installer_default_target() {
+    local slug
+
+    slug="$(git -C "$ROOT" show "$REF:$PROFILE/profile.json" 2>/dev/null | php -r '
+        $profile = json_decode((string) stream_get_contents(STDIN), true);
+        echo (string) ($profile["slug"] ?? "");
+    ' || true)"
+
+    if [ -z "$slug" ]; then
+        profile_default_target
+
+        return 0
+    fi
+
+    printf 'dist/%s' "$slug"
+}
+
+# Where the new tree goes. The box opens on `--to` when it was given and on
+# the installer's dist default otherwise, so an operator confirming the
+# default types nothing, and one who has not read the profile still sees the
+# path.
+form_target() {
+    if [ "$CHECK" = true ]; then
+        return 0
+    fi
+
+    TARGET="$(form_input "Target directory" \
+        "Where the new tree is written. The dist default is offered." \
+        "${TARGET:-$(installer_default_target)}")"
+}
+
+# The six identity values the export writes into config/deploy.php, plus the
+# address of the account the panel gets. Each box opens on the flag's value or
+# on the default the plain prompt uses, and a cancelled box keeps it: the same
+# rule `form_input` applies to every other question in this file.
+#
+# The operator password is NOT here. A box echoes what it holds, and the
+# generated-password path has to print the value once; the hidden `read -s`
+# below the form is the only place a secret is typed.
+form_settings() {
+    SITE_NAME="$(form_input "Site name" \
+        "The name the new site renders." \
+        "${SITE_NAME:-Nativa Kernel Sample}")"
+    SITE_DESCRIPTION="$(form_input "Site description" \
+        "One line for the meta description; empty keeps the seed." \
+        "$SITE_DESCRIPTION")"
+    TIMEZONE="$(form_input "Timezone" \
+        "A PHP timezone, for example Europe/Bratislava." \
+        "${TIMEZONE:-Europe/Bratislava}")"
+    LOCALE="$(form_input "Locale" \
+        "ll_CC, the locale the site boots with." \
+        "${LOCALE:-sk_SK}")"
+    ADMIN_EMAIL="$(form_input "Admin e-mail" \
+        "Empty keeps the seeded address." \
+        "$ADMIN_EMAIL")"
+    MAIL_FROM="$(form_input "Mail sender" \
+        "Empty keeps the seeded address." \
+        "$MAIL_FROM")"
+
+    if [ "$OPERATOR" = true ]; then
+        OPERATOR_EMAIL="$(form_input "Operator e-mail" \
+            "The account the new panel gets." \
+            "${OPERATOR_EMAIL:-admin@example.test}")"
+    fi
+}
+
 FORM_ACTIVE=false
 
-if [ -t 0 ] && [ "$FORM" = true ] && dialog_tool; then
+# The two print modes export nothing, so they ask nothing: a box would collect
+# an answer the run cannot use, and the flags already carry every value the
+# printed overlay needs. One guard here is also what keeps the four questions
+# below in a single flow instead of one grow-as-needed early return each.
+if [ -t 0 ] && [ "$FORM" = true ] \
+    && [ "$PRINT_PROFILE" = false ] && [ "$PRINT_COMMAND" = false ] \
+    && dialog_tool; then
     FORM_ACTIVE=true
+fi
+
+# Where the new tree goes is the first answer the run needs, so the plain path
+# asks it before it prints the module list.
+if [ "$FORM_ACTIVE" = false ] && [ -t 0 ] && [ "$CHECK" != true ] \
+    && [ "$PRINT_PROFILE" = false ] && [ "$PRINT_COMMAND" = false ]; then
+    TARGET="$(prompt "Target directory" "${TARGET:-$(installer_default_target)}")"
 fi
 
 if [ "$FORM_ACTIVE" = true ]; then
     menu
+
+    form_target
 
     if [ -z "$MODULES" ] && [ "$ALL" = false ] && [ "$NONE" = false ]; then
         form_modules
@@ -512,11 +617,10 @@ if [ "$FORM_ACTIVE" = true ]; then
         form_theme
     fi
 
-    # The two print modes export nothing, so the engine has no tree to land in.
-    if [ "$PRINT_PROFILE" = false ] && [ "$PRINT_COMMAND" = false ]; then
-        form_database
-    fi
-elif [ -t 0 ] && [ -z "$MODULES" ] && [ "$ALL" = false ] && [ "$NONE" = false ]; then
+    form_settings
+    form_database
+elif [ -t 0 ] && [ "$PRINT_PROFILE" = false ] && [ "$PRINT_COMMAND" = false ] \
+    && [ -z "$MODULES" ] && [ "$ALL" = false ] && [ "$NONE" = false ]; then
     menu
 
     echo
@@ -546,7 +650,9 @@ fi
 
 # A shipped list already names its active theme (the first, unless --theme
 # says otherwise), so the prompt only runs when no selection was made.
-if [ "$FORM_ACTIVE" = false ] && [ -t 0 ] && [ -z "$THEME" ] && [ -z "$THEMES" ]; then
+if [ "$FORM_ACTIVE" = false ] && [ -t 0 ] \
+    && [ "$PRINT_PROFILE" = false ] && [ "$PRINT_COMMAND" = false ] \
+    && [ -z "$THEME" ] && [ -z "$THEMES" ]; then
     if [ "${#THEME_NAMES[@]}" -eq 0 ]; then
         THEME="$(prompt "Theme (kernel)" kernel)"
     else
@@ -567,23 +673,30 @@ fi
 # The form has answered by now; the flags were only the first chance to fail.
 validate_database
 
-if [ -t 0 ]; then
-    SITE_NAME="$(prompt "Site name" "${SITE_NAME:-Nativa Kernel Sample}")"
-    SITE_DESCRIPTION="$(prompt "Site description" "$SITE_DESCRIPTION")"
-    TIMEZONE="$(prompt "Timezone" "${TIMEZONE:-Europe/Bratislava}")"
-    ADMIN_EMAIL="$(prompt "Admin e-mail (empty to keep the seed)" "$ADMIN_EMAIL")"
-    MAIL_FROM="$(prompt "Mail sender (empty to keep the seed)" "$MAIL_FROM")"
-    LOCALE="$(prompt "Default locale" "${LOCALE:-sk_SK}")"
+# The identity is asked here only when the form did not ask it: a run with a
+# dialog has already collected the six values and the operator address, and a
+# second pass would be the same question twice.
+if [ -t 0 ] && [ "$PRINT_PROFILE" = false ] && [ "$PRINT_COMMAND" = false ]; then
+    if [ "$FORM_ACTIVE" = false ]; then
+        SITE_NAME="$(prompt "Site name" "${SITE_NAME:-Nativa Kernel Sample}")"
+        SITE_DESCRIPTION="$(prompt "Site description" "$SITE_DESCRIPTION")"
+        TIMEZONE="$(prompt "Timezone" "${TIMEZONE:-Europe/Bratislava}")"
+        ADMIN_EMAIL="$(prompt "Admin e-mail (empty to keep the seed)" "$ADMIN_EMAIL")"
+        MAIL_FROM="$(prompt "Mail sender (empty to keep the seed)" "$MAIL_FROM")"
+        LOCALE="$(prompt "Default locale" "${LOCALE:-sk_SK}")"
+
+        if [ "$OPERATOR" = true ]; then
+            OPERATOR_EMAIL="$(prompt "Operator e-mail" "${OPERATOR_EMAIL:-admin@example.test}")"
+        fi
+    fi
 
     # The account the panel gets. A blank password is not a credential: the
     # run generates one and prints it, so nothing default reaches the tree.
-    if [ "$OPERATOR" = true ]; then
-        OPERATOR_EMAIL="$(prompt "Operator e-mail" "${OPERATOR_EMAIL:-admin@example.test}")"
-
-        if [ -z "$OPERATOR_PASSWORD" ]; then
-            read -r -s -p "Operator password (empty = one generated and printed): " OPERATOR_PASSWORD || true
-            echo
-        fi
+    # The password stays OUTSIDE the form branch: a dialog box echoes what it
+    # holds, so the secret is typed in this hidden prompt on both paths.
+    if [ "$OPERATOR" = true ] && [ -z "$OPERATOR_PASSWORD" ]; then
+        read -r -s -p "Operator password (empty = one generated and printed): " OPERATOR_PASSWORD || true
+        echo
     fi
 fi
 
@@ -607,6 +720,21 @@ needs_installed_state() {
     return 1
 }
 
+# Whether the profile at the ref is already authored for an installed tree.
+# Its own `prune.txt` and `.gitignore` are its installed-state lists,
+# so the kernel sample's extra pair is optional.
+profile_installs_modules() {
+    local installed
+
+    installed="$(git -C "$ROOT" show "$REF_SHA:$PROFILE/profile.json" 2>/dev/null | php -r '
+        $profile = json_decode((string) stream_get_contents(STDIN), true);
+
+        echo is_array($profile) && true === ($profile["install_modules"] ?? false) ? "1" : "0";
+    ' 2>/dev/null)" || installed=""
+
+    printf '%s' "${installed:-0}"
+}
+
 step "Checking the catalogue index"
 php "$ROOT/bin/build/module-catalogue.php" --check --root="$ROOT" >&2
 
@@ -616,7 +744,13 @@ if ! cmp -s <(git -C "$ROOT" show "$REF_SHA:modules/catalogue.json") "$ROOT/modu
     fail "modules/catalogue.json at $REF differs from the working tree; commit the index or export the same state" 2
 fi
 
-if needs_installed_state; then
+# The installed-state lists the kernel sample adds for a chosen module set.
+# Its `prune.txt` drops the material an installed suite reads, so an export
+# that installs modules names the shorter lists instead.
+# A profile authored for an installed tree already owns those lists
+# as its own `prune.txt` and `.gitignore`, and the client profile is one.
+# The exporter reads them when the named variants are absent.
+if needs_installed_state && [ "$(profile_installs_modules)" != "1" ]; then
     for file in prune.installed.txt .gitignore.installed; do
         if ! git -C "$ROOT" cat-file -e "$REF_SHA:$PROFILE/$file" 2>/dev/null; then
             fail "the profile at $REF carries no $file; the installed state needs both files" 2
@@ -681,26 +815,42 @@ if [ "$PRINT_PROFILE" = true ]; then
     exit 0
 fi
 
-if [ -z "$TARGET" ] && [ -n "$DB" ] && [ "$CHECK" != true ]; then
-    DEFAULT_TARGET="$(git -C "$ROOT" show "$REF_SHA:$PROFILE/profile.json" | php -r '
-        $profile = json_decode((string) stream_get_contents(STDIN), true);
-        echo (string) ($profile["default_target"] ?? "");
-    ')"
-
-    if [ -z "$DEFAULT_TARGET" ]; then
-        fail "the profile names no default_target; pass --to so the engine has a tree" 2
+# One target for the whole run: the flag, else the profile's default.
+#
+# The exporter applies the same fallback, which is why leaving TARGET empty here
+# used to be invisible: the tree still landed at the profile's default, and the
+# account step, guarded by `[ -n "$TARGET" ]`, skipped the tree the export had
+# just written. Resolving once, before the exporter is built, is what keeps the
+# write and the account on the same directory.
+resolve_target() {
+    if [ "$CHECK" = true ]; then
+        return 0
     fi
 
-    case "$DEFAULT_TARGET" in
-        /*) TARGET="$DEFAULT_TARGET" ;;
-        *) TARGET="$ROOT/$DEFAULT_TARGET" ;;
+    if [ -z "$TARGET" ]; then
+        TARGET="$(installer_default_target)"
+
+        if [ -z "$TARGET" ]; then
+            fail "the profile names neither a slug nor a default_target; pass --to so the export has a tree" 2
+        fi
+    fi
+
+    case "$TARGET" in
+        /*) ;;
+        *) TARGET="$ROOT/$TARGET" ;;
     esac
-fi
+}
+
+resolve_target
 
 EXPORTER=("$ROOT/bin/build/export-core.sh" --profile "$PROFILE" --profile-overlay "$OVERLAY" --ref "$REF_SHA")
 
 if [ -n "$TARGET" ]; then
     EXPORTER+=(--to "$TARGET")
+fi
+
+if [ "$FORCE" = true ]; then
+    EXPORTER+=(--force)
 fi
 
 if [ "$CHECK" = true ]; then
@@ -726,6 +876,34 @@ fi
 
 if [ "$ASSETS" = true ] && [ "$CHECK" != true ]; then
     echo "    assets: the bundles for these themes and modules are built after the export" >&2
+fi
+
+if [ -n "$TARGET" ] && [ "$CHECK" != true ]; then
+    echo "    target: $TARGET" >&2
+fi
+
+# The settings the export is about to write, printed before the confirmation
+# so a client run is reviewable as one answer instead of six scrollback lines.
+# A value that was left empty is not printed: the seed keeps it, and a line
+# saying `site: ` would claim a setting nobody made.
+if [ -n "$SITE_NAME" ]; then
+    echo "    site: $SITE_NAME" >&2
+fi
+
+if [ -n "$LOCALE" ]; then
+    echo "    locale: $LOCALE" >&2
+fi
+
+if [ -n "$TIMEZONE" ]; then
+    echo "    timezone: $TIMEZONE" >&2
+fi
+
+if [ -n "$ADMIN_EMAIL" ]; then
+    echo "    admin: $ADMIN_EMAIL" >&2
+fi
+
+if [ -n "$MAIL_FROM" ]; then
+    echo "    mail from: $MAIL_FROM" >&2
 fi
 
 if [ "$OPERATOR" = true ] && [ "$CHECK" != true ]; then
@@ -781,7 +959,9 @@ fi
 # because a migration that planted a password would ship one to production.
 # The installer runs it here instead, with the password this run took or
 # generated, so the new tree is enterable and carries no default credential.
-if [ "$OPERATOR" = true ] && [ "$CHECK" != true ] && [ -n "$TARGET" ] \
+# The guard reads the resolved tree, not the flag: a run that took the
+# profile's default has a target and gets the same account step.
+if [ "$OPERATOR" = true ] && [ "$CHECK" != true ] \
     && [ -d "$TARGET/src/Modules/Cardboard" ] && [ -d "$TARGET/src/Modules/Users" ]; then
     OPERATOR_EMAIL="${OPERATOR_EMAIL:-admin@example.test}"
     GENERATED=false
@@ -794,10 +974,14 @@ if [ "$OPERATOR" = true ] && [ "$CHECK" != true ] && [ -n "$TARGET" ] \
     step "Creating the operator account the panel needs"
     ( cd "$TARGET" && php bin/nativa migrate ) \
         || fail "$TARGET was exported but did not migrate; run php bin/nativa migrate there" 1
-    ( cd "$TARGET" && php bin/nativa user:operator \
-        --email="$OPERATOR_EMAIL" --password="$OPERATOR_PASSWORD" ) \
+    # Captured, not discarded: the command answers `created`, `updated` or
+    # `unchanged`, and that answer is what tells a re-run apart from a new tree.
+    OPERATOR_STATE="$( cd "$TARGET" && php bin/nativa user:operator \
+        --email="$OPERATOR_EMAIL" --password="$OPERATOR_PASSWORD" )" \
         || fail "the operator account was refused; run php bin/nativa user:operator in $TARGET" 1
 
+    echo "    ${OPERATOR_STATE:-user:operator: no state reported}" >&2
+    echo "    users database: $TARGET/storage/data/users.db" >&2
     echo "    sign in at /login as $OPERATOR_EMAIL" >&2
 
     if [ "$GENERATED" = true ]; then
@@ -806,4 +990,12 @@ if [ "$OPERATOR" = true ] && [ "$CHECK" != true ] && [ -n "$TARGET" ] \
     fi
 
     echo "    /mark/settings/modules lists every catalogued module and its state" >&2
+elif [ "$OPERATOR" = true ] && [ "$CHECK" != true ]; then
+    # Named, not silent: an account step that did nothing has a reason, and the
+    # reason is the slice this tree does not carry.
+    for slice in Cardboard Users; do
+        if [ ! -d "$TARGET/src/Modules/$slice" ]; then
+            echo "    no operator account: this tree carries no $slice slice" >&2
+        fi
+    done
 fi

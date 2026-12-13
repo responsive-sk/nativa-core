@@ -169,6 +169,33 @@ final class DatabaseConfigFile
     }
 
     /**
+     * Remove the file, returning whether one was there.
+     *
+     * The kernel's SQLite default is this file's ABSENCE, so an operator who
+     * chooses SQLite on a tree that already carries a server engine has to be
+     * able to get back to it. Writing `sqlite` into the file instead would be
+     * a second spelling of the default, and the next engine change would then
+     * have two shapes to read.
+     *
+     * Nothing here changes the running process either: the connections this
+     * request opened stay, and the absence takes effect on the next boot.
+     */
+    public static function remove(string $basePath): bool
+    {
+        $file = self::path($basePath);
+
+        if (!is_file($file)) {
+            return false;
+        }
+
+        if (!@unlink($file)) {
+            throw new \RuntimeException(sprintf('Cannot remove %s.', $file));
+        }
+
+        return true;
+    }
+
+    /**
      * @throws \InvalidArgumentException
      *
      * @return array<string, mixed>

@@ -113,6 +113,7 @@ final class SampleProfileContractTest extends TestCase
         self::assertContains('Boson', $overlay['modules']);
         self::assertContains('ContentLocale', $overlay['modules']);
         self::assertContains('Settings', $overlay['modules']);
+        self::assertSame(['boson'], $overlay['themes'] ?? null, 'A single chosen theme is a one-name list.');
         self::assertIsArray($overlay['deploy']);
         self::assertSame('boson', $overlay['deploy']['theme'] ?? null);
     }
@@ -130,6 +131,7 @@ final class SampleProfileContractTest extends TestCase
         self::assertContains('Boson', $overlay['modules'], 'Every shipped theme is a module in the set.');
         self::assertContains('Griffe', $overlay['modules']);
         self::assertContains('ContentLocale', $overlay['modules'], 'A theme brings its closure with it.');
+        self::assertSame(['boson', 'griffe'], $overlay['themes'] ?? null, 'The shipped list travels so the export can prune the rest.');
         self::assertIsArray($overlay['deploy']);
         self::assertSame('griffe', $overlay['deploy']['theme'] ?? null, 'One shipped theme is the one the site boots with.');
     }
@@ -212,6 +214,26 @@ final class SampleProfileContractTest extends TestCase
         $settings = self::overlay(['--modules=Health', '--site-name=Kernel Sample']);
 
         self::assertTrue($settings['migrate_before_tests'], 'The identity adds Settings, and Settings is migrated for.');
+    }
+
+    #[Test]
+    public function theWizardTravelsWithTheAccountOwner(): void
+    {
+        if (!self::moduleIsPresent('Setup') || !self::moduleIsPresent('Users')) {
+            self::markTestSkipped('This catalogue does not carry both the wizard and the account owner.');
+        }
+
+        // The wizard without Users cannot create anything, and a panel with
+        // Users and no wizard cannot be entered where there is no shell.
+        $withUsers = self::overlay(['--modules=Users']);
+
+        self::assertIsArray($withUsers['modules']);
+        self::assertContains('Setup', $withUsers['modules']);
+
+        $without = self::overlay(['--modules=Health']);
+
+        self::assertIsArray($without['modules']);
+        self::assertNotContains('Setup', $without['modules'], 'Health carries no account owner, so the wizard has nothing to do.');
     }
 
     private static function moduleIsPresent(string $name): bool

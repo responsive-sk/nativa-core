@@ -266,6 +266,20 @@ for path in "${COPY_PATHS[@]}"; do
     cp -R "$ROOT/$path" "$DIST_DIR/$path"
 done
 
+# --- The first-run wizard travels as an installed slice ----------------------
+# A shared host has no shell for `php bin/nativa user:operator`, and the
+# artifact prunes the catalogue by default, so `module:add` is unavailable
+# there. The wizard is therefore the one slice this script carries whether or
+# not this tree ever installed it: the copy is the installed shape, so the
+# artifact names Modules once and the catalogue comparison below sees an
+# installed slice rather than a missing one.
+if [ -d "$ROOT/modules/Setup" ]; then
+    mkdir -p "$DIST_DIR/src/Modules"
+    rm -rf "$DIST_DIR/src/Modules/Setup"
+    cp -R "$ROOT/modules/Setup" "$DIST_DIR/src/Modules/Setup"
+    step "Carried the first-run wizard as an installed slice: src/Modules/Setup"
+fi
+
 # --- Tests leave the artifact -------------------------------------------------
 # `src/` is copied wholesale, and every slice keeps its `tests/` beside its
 # classes, so a plain copy ships 195 test files a request never reads. They are

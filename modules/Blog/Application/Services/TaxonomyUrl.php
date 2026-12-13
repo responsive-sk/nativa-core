@@ -15,10 +15,10 @@ use Modules\Core\Domain\Slug;
  * 404: `/blog/tags/architekt%C3%BAra` is not `/blog/tags/architektura`, and
  * `schema.org` folds to `schema-org`, not to the dotted display value.
  *
- * `modules/Themes/*` and `modules/Site` render the same cloud but may not
- * import Blog, so they build their segment through `Slug::segment()` — the
- * kernel half of this rule. The path shape (`/blog/tags/<slug>`) stays here,
- * beside the routes that answer it.
+ * `modules/Themes/*` render the same cloud but may not import Blog, so they
+ * build their segment through `Slug::segment()`, the kernel half of this
+ * rule. The path shape (`/blog/tags/<slug>`) stays here, beside the routes
+ * that answer it.
  */
 final class TaxonomyUrl
 {

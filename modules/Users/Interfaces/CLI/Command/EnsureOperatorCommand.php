@@ -8,11 +8,8 @@ use Modules\Core\Domain\Permissions;
 use Modules\Core\Interfaces\CLI\CliOutput;
 use Modules\Core\Interfaces\CLI\CommandOptions;
 use Modules\Database\Contracts\ConnectionInterface;
-use Modules\Database\Infrastructure\Persistence\UnitOfWork;
-use Modules\Security\Application\Services\PasswordHasher;
 use Modules\Security\Domain\PasswordPolicy;
-use Modules\Users\Infrastructure\Persistence\Repositories\RoleRepository;
-use Modules\Users\Infrastructure\Persistence\Repositories\UserRepository;
+use Modules\Users\Application\Services\OperatorAccountProvisioner;
 use RuntimeException;
 
 /**
@@ -106,9 +103,7 @@ final readonly class EnsureOperatorCommand
             return 1;
         }
 
-        $result = (new UnitOfWork($this->db))->transaction(
-            fn (ConnectionInterface $db): array => $this->ensure($db, $email, $password, $name),
-        );
+        $result = (new OperatorAccountProvisioner($this->db))->provision($email, $password, $name);
 
         $output->writeln(sprintf('user:operator: %s — %s', $email, $result['state']));
 
@@ -133,80 +128,6 @@ final readonly class EnsureOperatorCommand
         }
 
         return 0;
-    }
-
-    /**
-     * @return array{state: string, changes: list<string>, role: string}
-     */
-    private function ensure(ConnectionInterface $db, string $email, #[\SensitiveParameter] string $password, string $name): array
-    {
-        $role = 'operator';
-        $roles = new RoleRepository($db);
-        $users = new UserRepository($db);
-        $hasher = new PasswordHasher();
-        $changes = [];
-
-        $roleId = $roles->ensureRole(
-            $this->id('role', $role),
-            $role,
-            'Full access to every permission in the admin area.',
-        );
-
-        foreach (Permissions::all() as $permission) {
-            $permissionId = $roles->ensurePermission(
-                $this->id('permission', $permission),
-                $permission,
-                $permission,
-                'general',
-            );
-            $roles->assignPermission($roleId, $permissionId);
-        }
-
-        $user = $users->findByEmail($email);
-        $state = 'unchanged';
-
-        if (null === $user) {
-            $user = $users->insert([
-                'id'       => bin2hex(random_bytes(16)),
-                'name'     => $name,
-                'email'    => $email,
-                'password' => $hasher->hash($password),
-            ]);
-            $state = 'created';
-            $changes[] = 'account created';
-        } else {
-            if (!$hasher->verify($password, $user->password())) {
-                $users->updatePassword($user->id(), $hasher->hash($password));
-                $changes[] = 'password set';
-            }
-
-            if (!$user->isActive()) {
-                $users->update($user->id(), $user->name(), $user->email(), true);
-                $changes[] = 'account reactivated';
-            }
-        }
-
-        $currentRoleIds = $roles->roleIdsForUser($user->id());
-        $users->assignRole($user->id(), $roleId);
-
-        if (!\in_array($roleId, $currentRoleIds, true)) {
-            $changes[] = 'role assigned';
-        }
-
-        if ('created' !== $state && [] !== $changes) {
-            $state = 'updated';
-        }
-
-        return ['state' => $state, 'changes' => $changes, 'role' => $role];
-    }
-
-    /**
-     * Deterministic ids for the rows this command creates, so a re-run that
-     * races another one cannot insert two roles with the same name.
-     */
-    private function id(string $kind, string $name): string
-    {
-        return substr(hash('sha256', $kind . ':' . $name), 0, 32);
     }
 
     private function schemaExists(): bool

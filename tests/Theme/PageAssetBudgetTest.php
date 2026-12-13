@@ -325,9 +325,10 @@ final class PageAssetBudgetTest extends TestCase
      * The shell rows measure a test page: the pre-paint restore and the shared
      * toggle. A module owns the landing body and may inline a behaviour there,
      * and those bytes belong to the real `/`, so only the homepage surface can
-     * answer them. A tree with no module owning `/` skips, and so does a tree
-     * whose landing carries no script, because a deck with one slide has no
-     * rotation to meter.
+     * answer them. A tree with no module owning `/` skips. A landing with no
+     * inline script is a measured zero, not a skip: the hero's rotation rides
+     * a published deck, which is operator content a fresh install does not
+     * have, and the catalogue job treats a skip as a red run.
      */
     #[Test]
     public function theLandingInlineScriptsStayUnderTheirCeiling(): void
@@ -359,11 +360,6 @@ final class PageAssetBudgetTest extends TestCase
 
             $home = $surface->homepage(PageContext::forHomepage(Request::create('GET', '/'), $name, $locale));
             $inlineJs = strlen($this->inlinedScripts($home->content));
-
-            if (0 === $inlineJs) {
-                continue;
-            }
-
             $ceiling = $budgets[$name]['landing']['inlineJs'] ?? null;
             $measured++;
 
@@ -379,7 +375,7 @@ final class PageAssetBudgetTest extends TestCase
         }
 
         if (0 === $measured) {
-            $this->markTestSkipped('No landing inlines a module script — publish a deck with more than one slide before the landing can be metered.');
+            $this->markTestSkipped('No theme bundle is built, so no landing can be metered.');
         }
 
         $this->assertSame(

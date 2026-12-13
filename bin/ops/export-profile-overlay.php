@@ -20,7 +20,7 @@ require_once __DIR__ . '/../../modules/Settings/Application/Mail/MailConfigurati
  * merge and the allow-list, which is the one place the overlay vocabulary is
  * defined:
  *
- *   install_modules, modules, deploy, migrate_before_tests
+ *   install_modules, modules, themes, deploy, migrate_before_tests
  *
  * Everything else belongs to the committed profile: the slug, the marker, the
  * source, the required paths and the prune lists. A credential is never an
@@ -56,10 +56,10 @@ function options(array $argv): array
             fwrite(STDOUT, <<<'TEXT'
 Usage: php bin/ops/export-profile-overlay.php --base=<profile.json> --overlay=<overlay.json>
 
-Merges the overlay keys install_modules, modules, deploy and
+Merges the overlay keys install_modules, modules, themes, deploy and
 migrate_before_tests over a committed export profile. Prints the merged
-profile as JSON. Exits 1 on any other key, a credential, or an install
-without a module list.
+profile as JSON. Exits 1 on any other key, a credential, an install
+without a module list, or a theme selection without an install.
 
 TEXT);
             exit(0);
@@ -138,7 +138,7 @@ $options = options(array_slice($argv, 1));
 $base = readObject($options['base'], 'base profile');
 $overlay = readObject($options['overlay'], 'overlay');
 
-$overlayKeys = ['install_modules', 'modules', 'deploy', 'migrate_before_tests'];
+$overlayKeys = ['install_modules', 'modules', 'themes', 'deploy', 'migrate_before_tests'];
 $unknown = array_values(array_diff(array_keys($overlay), $overlayKeys));
 
 if ([] !== $unknown) {
@@ -159,6 +159,32 @@ if (array_key_exists('install_modules', $overlay)) {
 if (array_key_exists('modules', $overlay)) {
     $modules = moduleList($overlay['modules']);
     $merged['modules'] = $modules;
+}
+
+if (array_key_exists('themes', $overlay)) {
+    if (!is_array($overlay['themes']) || !array_is_list($overlay['themes'])) {
+        fail('themes must be a JSON list');
+    }
+
+    $themes = [];
+
+    foreach ($overlay['themes'] as $theme) {
+        if (!is_string($theme) || 1 !== preg_match('/^[a-z][a-z0-9]*$/', $theme)) {
+            fail('every theme name must be a lowercase catalogue theme name, got: ' . json_encode($theme));
+        }
+
+        if (in_array($theme, $themes, true)) {
+            fail(sprintf('the theme list names %s twice', $theme));
+        }
+
+        $themes[] = $theme;
+    }
+
+    if ([] === $themes) {
+        fail('themes names no theme; leave the key out to keep the base profile');
+    }
+
+    $merged['themes'] = $themes;
 }
 
 if (array_key_exists('migrate_before_tests', $overlay)) {
@@ -219,6 +245,10 @@ if (true === ($merged['install_modules'] ?? false) && [] === ($merged['modules']
 
 if (false === ($merged['install_modules'] ?? false) && [] !== ($merged['modules'] ?? [])) {
     fail('the overlay names modules but does not install them');
+}
+
+if (true !== ($merged['install_modules'] ?? false) && [] !== ($merged['themes'] ?? [])) {
+    fail('the overlay ships themes but does not install them');
 }
 
 $json = json_encode($merged, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);

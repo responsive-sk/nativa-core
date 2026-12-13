@@ -24,7 +24,7 @@ use Modules\Core\Interfaces\HTTP\ThemeResolver;
  * The showcase home (hero + feature sections + latest articles, copy through
  * the Locales translation system) is the app's, not the kernel's: its ledger
  * answer is `M` — it moves to the module/slice that owns the copy it renders
- * (`Modules\Site` in `../nativa-minimal`, task 1.1). What stays here is the
+ * (task 1.1). What stays here is the
  * smallest surface the kernel can answer honestly with nothing installed: the
  * site name through the `ShellContextProvider` port, rendered by the kernel
  * theme from `ShellContext` + `PageContext` alone.

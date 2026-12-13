@@ -182,11 +182,12 @@
                 "Navigation"
             ]
         },
-        "Site": {
-            "source": "modules/Site",
+        "Setup": {
+            "source": "modules/Setup",
             "requires": [
-                "ContentLocale",
-                "PageCache"
+                "Security",
+                "Settings",
+                "Users"
             ]
         },
         "Uploads": {

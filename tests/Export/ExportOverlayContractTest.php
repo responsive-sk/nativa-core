@@ -8,7 +8,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
- * ExportOverlayContractTest: the overlay changes four keys and nothing else.
+ * ExportOverlayContractTest: the overlay changes five keys and nothing else.
  *
  * `bin/ops/export-profile-overlay.php` is the one place the overlay vocabulary
  * is defined. The exporter merges the committed profile with the installer's
@@ -68,6 +68,38 @@ final class ExportOverlayContractTest extends TestCase
         self::assertSame('kernel', $merged['deploy']['theme'] ?? null, 'The deploy merge keeps the base theme.');
         self::assertSame('Kernel Sample', $merged['deploy']['site_name'] ?? null);
         self::assertSame('sk_SK', $merged['deploy']['locale'] ?? null);
+    }
+
+    #[Test]
+    public function theThemeListMergesOntoTheBaseProfile(): void
+    {
+        $merged = $this->merge([
+            'install_modules' => true,
+            'modules' => ['Boson', 'Griffe'],
+            'themes' => ['boson', 'griffe'],
+        ]);
+
+        self::assertSame(['boson', 'griffe'], $merged['themes'] ?? null, 'The shipped list is what the export prunes against.');
+    }
+
+    #[Test]
+    public function aThemeListWithoutAnInstallIsRefused(): void
+    {
+        $result = $this->refused(['themes' => ['boson']]);
+
+        self::assertStringContainsString('does not install', $result['stderr']);
+    }
+
+    #[Test]
+    public function aThemeThatIsNotALowercaseNameIsRefused(): void
+    {
+        $result = $this->refused([
+            'install_modules' => true,
+            'modules' => ['Boson'],
+            'themes' => ['Boson'],
+        ]);
+
+        self::assertStringContainsString('lowercase', $result['stderr']);
     }
 
     #[Test]

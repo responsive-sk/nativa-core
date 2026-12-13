@@ -38,41 +38,51 @@ fi
 # Read the marker row out of the seed's own snapshot: the manifest names the
 # database file and its first table, the snapshot names the row. Nothing here
 # is a second copy of a seed fact.
+#
+# The witness is `config` when the seed carries it, because that database holds
+# the menu the seed is named after. A seed that ships only another database,
+# as the client port does with its decks, still has to be imported: leaving the
+# loop used to answer "seeded" and the site stayed empty.
 marker="$($PHP -r '
 $dir  = $argv[1];
 $root = $argv[2];
 $manifest = json_decode((string) file_get_contents($dir . "/manifest.json"), true);
+$database = null;
 
-foreach ($manifest["databases"] ?? [] as $database) {
-    if ("config" !== $database["name"] || [] === $database["tables"]) {
+foreach ($manifest["databases"] ?? [] as $candidate) {
+    if ([] === ($candidate["tables"] ?? [])) {
         continue;
     }
 
-    $table = $database["tables"][0]["name"];
-    $line  = (string) strtok((string) file_get_contents($dir . "/" . $database["file"]), "\n");
-    $row   = json_decode($line, true);
-    $id    = $row["id"] ?? null;
-
-    if (null === $id) {
-        continue;
+    if ("config" === $candidate["name"]) {
+        $database = $candidate;
+        break;
     }
 
-    $file = $root . "/storage/data/config.db";
+    $database ??= $candidate;
+}
 
-    if (!is_file($file)) {
-        echo "unseeded";
-        exit(0);
-    }
-
-    $pdo  = new PDO("sqlite:" . $file);
-    $stmt = $pdo->prepare("SELECT COUNT(*) FROM " . $table . " WHERE id = ?");
-    $stmt->execute([$id]);
-
-    echo $stmt->fetchColumn() > 0 ? "seeded" : "unseeded";
+if (null === $database) {
+    echo "unseeded";
     exit(0);
 }
 
-echo "seeded";
+$table = $database["tables"][0]["name"];
+$line  = (string) strtok((string) file_get_contents($dir . "/" . $database["file"]), "\n");
+$row   = json_decode($line, true);
+$id    = $row["id"] ?? null;
+$file  = $root . "/storage/data/" . $database["name"] . ".db";
+
+if (null === $id || !is_file($file)) {
+    echo "unseeded";
+    exit(0);
+}
+
+$pdo  = new PDO("sqlite:" . $file);
+$stmt = $pdo->prepare("SELECT COUNT(*) FROM " . $table . " WHERE id = ?");
+$stmt->execute([$id]);
+
+echo $stmt->fetchColumn() > 0 ? "seeded" : "unseeded";
 ' "$SEED" "$PWD")"
 
 if [ "$marker" = "seeded" ]; then

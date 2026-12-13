@@ -278,6 +278,48 @@ final class PresentationHeroTest extends TestCase
         );
     }
 
+    /**
+     * A deck can carry fifteen slides, and fifteen bars at their full width
+     * are wider than the band on a phone. The row must share the width it has
+     * instead of cutting the last bar off at the band's edge.
+     */
+    #[Test]
+    public function theDotsShareTheBandWhenADeckCarriesManySlides(): void
+    {
+        $sheet = file_get_contents(
+            AppPaths::instance()->src('Modules/Presentations/Interfaces/HTTP/assets/styles/hero.css'),
+        );
+
+        self::assertIsString($sheet);
+        self::assertStringContainsString(
+            implode("\n", [
+                '.pr-hero__dot {',
+                '    display: inline-flex;',
+                '    flex: 1 1 2.75rem;',
+            ]),
+            $sheet,
+            'A bar keeps its full width only while the row has room for it.',
+        );
+        self::assertStringContainsString(
+            "    min-width: 0;\n    max-width: 2.75rem;",
+            $sheet,
+            'The button shrinks below its share instead of pushing the row wider.',
+        );
+        self::assertStringContainsString(
+            ".pr-hero__dot-track {\n    display: block;\n    width: 100%;",
+            $sheet,
+            'The track follows the button, so a shorter button draws a shorter bar.',
+        );
+
+        $narrow = substr($sheet, (int) strpos($sheet, '@media (max-width: 640px)'));
+
+        self::assertStringContainsString(
+            ".pr-hero__dots {\n        gap: 0.3rem;",
+            $narrow,
+            'The phone tightens the gaps, which buys the bars room on one line.',
+        );
+    }
+
     #[Test]
     public function aDeckWithoutASummaryStillOpensWithItsBody(): void
     {

@@ -376,16 +376,25 @@ html:has(.pr-hero) {
    slide stays, so the indicator is also the timer. The button keeps a 24px
    hit height around a 0.3rem track, because the mark alone is too thin for
    a thumb. */
+/* A deck can carry fifteen slides, and fifteen bars at their full width run
+   past the band on a phone and past the claim's column on a wide screen.
+   The row keeps one line and the bars share the space they are given: each
+   button holds its 2.75rem share when there is room and shrinks below it
+   when there is not, so no bar is cut at the band's edge. */
 .pr-hero__dots {
     display: flex;
     align-items: center;
     gap: 0.45rem;
+    max-width: 100%;
     padding-top: 0.15rem;
 }
 
 .pr-hero__dot {
     display: inline-flex;
+    flex: 1 1 2.75rem;
     align-items: center;
+    min-width: 0;
+    max-width: 2.75rem;
     height: 1.5rem;
     padding: 0;
     border: 0;
@@ -396,7 +405,7 @@ html:has(.pr-hero) {
 
 .pr-hero__dot-track {
     display: block;
-    width: 2.75rem;
+    width: 100%;
     height: 0.3rem;
     overflow: hidden;
     border-radius: 999px;
@@ -478,6 +487,12 @@ html:has(.pr-hero) {
     .pr-hero__actions {
         align-items: flex-start;
         flex-direction: column;
+    }
+
+    /* The phone keeps the row on one line, so the gaps give back the room the
+       bars need. */
+    .pr-hero__dots {
+        gap: 0.3rem;
     }
 }
 

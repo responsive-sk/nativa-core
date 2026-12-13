@@ -200,8 +200,95 @@ final class ModuleInstaller
      */
     private function addWithDependenciesLocked(string $name): array
     {
-        $plan = $this->installPlan($name);
+        return $this->applyPlan($this->installPlan($name));
+    }
 
+    /**
+     * Install several modules and their closure in one plan.
+     *
+     * The wizard offers a checkbox per catalogue entry, so the set arrives as a
+     * LIST rather than as one root. Calling `addWithDependencies()` once per
+     * tick would preflight each module separately: a set whose second member
+     * has an uncatalogued dependency would install the first one and then
+     * refuse the rest, which is the half state this lifecycle exists to avoid.
+     * The union is therefore resolved into one plan, preflighted once, copied in
+     * dependency order and rolled back as a whole.
+     *
+     * A ticked name that is already installed is skipped, not refused: the page
+     * lists every catalogue entry, so a stale tab or a hand-written POST can
+     * name one, and `installPlan()` refuses an installed root because a single
+     * install must not overwrite a slice.
+     *
+     * An empty list returns before the lock: there is nothing to serialise, and
+     * a wizard that closes on a tree with no catalogue should not contend with
+     * a build for a plan it does not have.
+     *
+     * @param list<string> $names
+     *
+     * @throws RuntimeException on refusal (unknown / invalid / closure / cycle)
+     *
+     * @return array{copied: int, flushed: int, installed: list<string>}
+     */
+    public function installAll(array $names): array
+    {
+        if ([] === $names) {
+            return ['copied' => 0, 'flushed' => 0, 'installed' => []];
+        }
+
+        return self::withLock(fn (): array => $this->applyPlan($this->batchPlan($names)));
+    }
+
+    /**
+     * Resolve several roots into one plan, in dependency order.
+     *
+     * `walkDependency()` already carries the cycle detection and the closure
+     * rule, so the batch shares them instead of restating them: the plan and the
+     * `done` set live across roots, which is what makes a module named by two
+     * roots appear once and before both.
+     *
+     * @param list<string> $names
+     *
+     * @throws RuntimeException on refusal (unknown / invalid / closure / cycle)
+     *
+     * @return list<string>
+     */
+    private function batchPlan(array $names): array
+    {
+        $plan = [];
+        $visiting = [];
+        $done = [];
+
+        foreach ($names as $name) {
+            if (!ModuleCatalog::isValidName($name)) {
+                throw new RuntimeException(sprintf("Invalid module name '%s'.", $name));
+            }
+
+            if (in_array($name, ModuleCatalog::KERNEL_MODULES, true) || $this->catalog->isInstalled($name)) {
+                continue;
+            }
+
+            $this->walkDependency($name, $name, $plan, $visiting, $done);
+        }
+
+        return $plan;
+    }
+
+    /**
+     * Copy a resolved plan, and undo exactly what it created when a copy fails.
+     *
+     * One implementation for one root and for a batch: the rollback rule (remove
+     * in reverse order, invalidate the caches once for the plan, rethrow the
+     * original error) is the contract of both entry points, and a second copy of
+     * it would be the copy of a fact this class exists to own.
+     *
+     * @param list<string> $plan
+     *
+     * @throws Throwable the original copy failure, after the rollback
+     *
+     * @return array{copied: int, flushed: int, installed: list<string>}
+     */
+    private function applyPlan(array $plan): array
+    {
         $this->sweep();
 
         $copied = 0;
