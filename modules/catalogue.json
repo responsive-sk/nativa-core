@@ -143,6 +143,20 @@
                 "ContentLocale"
             ]
         },
+        "Pages": {
+            "source": "modules/Pages",
+            "requires": [
+                "Audit",
+                "Cardboard",
+                "ContentLocale",
+                "Locales",
+                "Markdown",
+                "Media",
+                "PageCache",
+                "Settings",
+                "Validation"
+            ]
+        },
         "Pagination": {
             "source": "modules/Pagination",
             "requires": []
